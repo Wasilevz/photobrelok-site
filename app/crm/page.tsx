@@ -46,8 +46,12 @@ export default function CrmPage() {
   const { orders, setOrders, error, reload, track } = useOrders(query, doneDays, tgReady);
 
   // Первый запрос ушёл раньше, чем Telegram отдал подпись входа (медленный компьютер), — повторяем уже со входом.
+  // Только один раз: подпись живёт 24 ч, и с просроченной каждый 401 давал новый повтор — тысячи запросов в минуту.
+  const retried401 = useRef(false);
   useEffect(() => {
-    if (tgLoaded && error?.status === 401) void reload();
+    if (!tgLoaded || error?.status !== 401 || retried401.current) return;
+    retried401.current = true;
+    void reload();
   }, [tgLoaded, error, reload]);
 
   const notify = useCallback((text: string, undo?: () => void) => {
