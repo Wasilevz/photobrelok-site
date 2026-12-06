@@ -13,6 +13,7 @@ import { metaEventId, track } from "@/lib/analytics";
 import { readSource } from "@/lib/source";
 import { readConstructorV2 } from "@/lib/flags";
 import { saveDraft, loadDraft, clearDraft } from "@/lib/draft";
+import heicToJpeg, { isHeicFile } from "@/utils/heicToJpeg";
 
 const MAX_SLOTS = 10;
 // Конструктор V2: если Cloudinary не отвечает дольше этого времени, показываем понятную ошибку
@@ -269,11 +270,10 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
     const queue: { url: string; slotIndex: number; hash: string }[] = [];
     for (let i = 0; i < targetIndices.length && i < accepted.length; i++) {
       let image: Blob = accepted[i].file;
-      // Фото с iPhone (HEIC) браузеры вне Safari не открывают — переводим в JPEG; библиотека грузится только тут
-      if (/image\/hei[cf]/i.test(image.type) || /\.hei[cf]$/i.test(accepted[i].file.name)) {
+      // Фото с iPhone (HEIC) браузеры вне Safari не открывают — переводим в JPEG
+      if (isHeicFile(accepted[i].file)) {
         try {
-          const { heicTo } = await import("heic-to");
-          image = await heicTo({ blob: image, type: "image/jpeg", quality: 0.92 });
+          image = await heicToJpeg(accepted[i].file);
         } catch {
           messages.push(dict.home.heicFailed(accepted[i].file.name));
           continue;
