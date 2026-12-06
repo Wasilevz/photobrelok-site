@@ -1,5 +1,5 @@
-// Supabase для CRM: только на сервере (сервисный ключ). Запрет владельца: здесь нет ни одного удаления —
-// ни строк, ни файлов. Загрузка PDF без перезаписи (upsert: false).
+// Supabase для CRM: только на сервере (сервисный ключ). Запрет владельца на удаления, кроме двух его решений:
+// purgeOrder (кнопка «Удалить заказ») и purgeOldPdfs (PDF старше недели, копия в Telegram). Загрузка PDF без перезаписи.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type Costs, type CrmOrder, ZERO_COSTS, orderToRow, rowToOrder } from "./model.ts";
 import type { CrmUser } from "./auth.ts";
@@ -287,6 +287,30 @@ export async function purgeOrder(code: string): Promise<{ pdfRemoved: boolean }>
   const { error: e } = await db().from("crm_orders").delete().eq("id", row.id);
   if (e) fail("purge order", e);
   return { pdfRemoved };
+}
+
+/**
+ * Утренний cron (решение владельца): PDF старше недели стираем из хранилища — копия остаётся в сообщении Telegram,
+ * CRM тогда даёт ссылку на него. Заказы без сообщения в группе (tg_chat_id не -100…) не трогаем: там PDF единственный.
+ */
+export async function purgeOldPdfs(days = 7): Promise<number> {
+  const before = new Date(Date.now() - days * 86_400_000).toISOString();
+  const { data, error } = await db()
+    .from("crm_orders")
+    .select("id, pdf_path")
+    .not("pdf_path", "is", null)
+    .not("tg_message_id", "is", null)
+    .lte("tg_chat_id", -1_000_000_000_000)
+    .lt("created_at", before)
+    .limit(200);
+  if (error) fail("old pdfs lookup", error);
+  if (!data?.length) return 0;
+  // Сначала файлы, потом пути: если обновление строк упадёт, завтра remove повторится вхолостую и пути обнулятся
+  const { error: e } = await db().storage.from(BUCKET).remove(data.map((r) => r.pdf_path as string));
+  if (e) fail("old pdfs remove", e);
+  const { error: u } = await db().from("crm_orders").update({ pdf_path: null }).in("id", data.map((r) => r.id));
+  if (u) fail("old pdfs unlink", u);
+  return data.length;
 }
 
 /** Произвольная настройка CRM (crm_settings) — для служебных значений вроде номера темы «Новые». */

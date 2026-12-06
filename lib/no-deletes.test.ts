@@ -1,11 +1,13 @@
 // Сторож запрета владельца: сообщения с заказами, PDF и записи заказов не удаляются.
 // Исключения (решения владельца): 1) кнопка «Удалить заказ» с подтверждением стирает один заказ полностью —
 // lib/crm/telegram.ts#deleteOrderMessage и lib/crm/db.ts#purgeOrder; 2) перенос заказа в тему его стадии —
-// копия с тем же PDF в новую тему, затем удаление старого сообщения: lib/crm/telegram.ts#relocateOrderMessage.
+// копия с тем же PDF в новую тему, затем удаление старого сообщения: lib/crm/telegram.ts#relocateOrderMessage;
+// 3) PDF старше недели стираются из хранилища (копия в Telegram): lib/crm/db.ts#purgeOldPdfs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 function files(dir: string): string[] {
   const out: string[] = [];
@@ -17,8 +19,9 @@ function files(dir: string): string[] {
   return out;
 }
 
-const ROOT = new URL("..", import.meta.url).pathname;
-const SOURCES = ["lib", "app", "components", "scripts"].flatMap((d) => files(join(ROOT, d)));
+// fileURLToPath, а не .pathname: на Windows .pathname даёт «/C:/…»; пути в отчёте — всегда через «/»
+const ROOT = fileURLToPath(new URL("..", import.meta.url)).replaceAll("\\", "/");
+const SOURCES = ["lib", "app", "components", "scripts"].flatMap((d) => files(join(ROOT, d))).map((f) => f.replaceAll("\\", "/"));
 
 // Единственные разрешённые места удаления сообщений: служебные подсказки и уведомления бота (не заказы).
 const ALLOWED_DELETE_MESSAGE = new Set([
@@ -27,8 +30,9 @@ const ALLOWED_DELETE_MESSAGE = new Set([
   "lib/crm/telegram.ts#deleteOrderMessage",
   "lib/crm/telegram.ts#relocateOrderMessage",
 ]);
-// Стирание файлов хранилища и строк базы — только при полном удалении одного заказа.
-const ALLOWED_PURGE = new Set(["lib/crm/db.ts#purgeOrder"]);
+// Стирание файлов хранилища и строк базы — только при полном удалении одного заказа
+// и PDF старше недели, у которых есть копия в Telegram (утренний cron).
+const ALLOWED_PURGE = new Set(["lib/crm/db.ts#purgeOrder", "lib/crm/db.ts#purgeOldPdfs"]);
 
 function fnAt(src: string, idx: number): string {
   return [...src.slice(0, idx).matchAll(/function\s+(\w+)/g)].pop()?.[1] ?? "?";

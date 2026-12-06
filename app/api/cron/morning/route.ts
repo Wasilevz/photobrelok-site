@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { tg } from "@/lib/telegram-orders";
-import { crmEnabled, listOrders } from "@/lib/crm/db";
+import { crmEnabled, listOrders, purgeOldPdfs } from "@/lib/crm/db";
 import { morningSummary } from "@/lib/crm/morning";
 import { chatTopics } from "@/lib/crm/topics";
 import { bad, crash, ok, requireUser } from "@/lib/crm/api";
@@ -33,6 +33,8 @@ export async function GET(req: Request) {
   const got = Buffer.from(req.headers.get("authorization") ?? "");
   const want = Buffer.from(`Bearer ${secret}`);
   if (!secret || got.length !== want.length || !timingSafeEqual(got, want)) return bad("Нет доступа", 401);
+  // Чистка не должна мешать сводке: ошибка только в лог, завтра повторится
+  if (crmEnabled()) await purgeOldPdfs().catch((e) => console.error("purge old pdfs", e));
   return sendSummary();
 }
 
