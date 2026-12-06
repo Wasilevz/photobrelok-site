@@ -643,7 +643,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
         type="file"
         ref={fileInputRef}
         onChange={onFileChange}
-        accept="image/*,.heic,.heif"
+        accept="image/*"
         multiple
         className="hidden"
       />
