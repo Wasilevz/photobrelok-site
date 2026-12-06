@@ -24,6 +24,7 @@ export interface Dict {
     photoAlreadyAdded: (n: number) => string;
     photosAlreadyAdded: (list: string) => string;
     uploadTruncated: (added: number, total: number) => string;
+    heicFailed: (name: string) => string;
     draftRestored: (n: number) => string;
     draftClear: string;
     draftLost: (n: number) => string;
@@ -178,6 +179,7 @@ export const translations: Record<Locale, Dict> = {
         `Эти фото уже добавлены (кадры ${list}) — пропущены`,
       uploadTruncated: (added: number, total: number) =>
         `Добавлено ${added} из ${total} фото — все слоты заполнены (максимум 10)`,
+      heicFailed: (name: string) => `Не получилось открыть фото ${name} — сделайте скриншот или выберите другое`,
       draftRestored: (n: number) => `Вернули ваши фото: ${n}`,
       draftClear: "Начать заново",
       draftLost: (n: number) => `Не удалось вернуть фото: ${n}. Добавьте их заново.`,
@@ -337,6 +339,7 @@ export const translations: Record<Locale, Dict> = {
         `Aceste poze sunt deja adăugate (cadrurile ${list}) — au fost sărite`,
       uploadTruncated: (added: number, total: number) =>
         `Adăugate ${added} din ${total} poze — toate sloturile sunt ocupate (maxim 10)`,
+      heicFailed: (name: string) => `Nu am putut deschide poza ${name} — fă o captură de ecran sau alege alta`,
       draftRestored: (n: number) => `Ți-am păstrat pozele: ${n}`,
       draftClear: "O iau de la capăt",
       draftLost: (n: number) => `Nu am putut recupera pozele: ${n}. Adaugă-le din nou.`,

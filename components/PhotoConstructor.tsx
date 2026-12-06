@@ -268,7 +268,18 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
 
     const queue: { url: string; slotIndex: number; hash: string }[] = [];
     for (let i = 0; i < targetIndices.length && i < accepted.length; i++) {
-      queue.push({ url: URL.createObjectURL(accepted[i].file), slotIndex: targetIndices[i], hash: accepted[i].hash });
+      let image: Blob = accepted[i].file;
+      // Фото с iPhone (HEIC) браузеры вне Safari не открывают — переводим в JPEG; библиотека грузится только тут
+      if (/image\/hei[cf]/i.test(image.type) || /\.hei[cf]$/i.test(accepted[i].file.name)) {
+        try {
+          const { heicTo } = await import("heic-to");
+          image = await heicTo({ blob: image, type: "image/jpeg", quality: 0.92 });
+        } catch {
+          messages.push(dict.home.heicFailed(accepted[i].file.name));
+          continue;
+        }
+      }
+      queue.push({ url: URL.createObjectURL(image), slotIndex: targetIndices[i], hash: accepted[i].hash });
     }
     setActiveSlotIndex(null);
 
@@ -632,7 +643,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
         type="file"
         ref={fileInputRef}
         onChange={onFileChange}
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         multiple
         className="hidden"
       />
