@@ -100,7 +100,6 @@ export interface Dict {
       phoneDigits: (n: number) => string;
       phoneForeign: string;
       postalCodeError: string;
-      districtChoose: string;
     };
     consent: {
       dataLabel: string;
@@ -256,7 +255,6 @@ export const translations: Record<Locale, Dict> = {
         phoneDigits: (n) => `В номере ${n} ${n === 1 ? "цифра" : n >= 2 && n <= 4 ? "цифры" : "цифр"}, нужно 8`,
         phoneForeign: "Номер должен быть молдавским (+373)",
         postalCodeError: "Индекс — 4 цифры, например 2001",
-        districtChoose: "Выберите район",
       },
       consent: {
         dataLabel:
@@ -416,7 +414,6 @@ export const translations: Record<Locale, Dict> = {
         phoneDigits: (n) => `Numărul are ${n} ${n === 1 ? "cifră" : "cifre"}, trebuie 8`,
         phoneForeign: "Numărul trebuie să fie din Moldova (+373)",
         postalCodeError: "Codul poștal — 4 cifre, de exemplu 2001",
-        districtChoose: "Alege raionul",
       },
       consent: {
         dataLabel:

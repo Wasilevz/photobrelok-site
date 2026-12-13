@@ -1,4 +1,4 @@
-// Районы и муниципии Молдовы для адреса Poșta Moldovei (выбор из списка вместо ручного ввода).
+// Районы и муниципии Молдовы для адреса Poșta Moldovei (список в CRM; клиент на сайте пишет район вручную).
 
 export const MD_DISTRICTS: readonly { ro: string; ru: string }[] = [
   { ro: "Anenii Noi", ru: "Новые Анены" },

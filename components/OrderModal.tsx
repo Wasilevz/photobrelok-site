@@ -5,7 +5,6 @@ import { DeliveryMethod } from "@/lib/i18n";
 import WantedDatePicker, { type WantedValue } from "@/components/WantedDatePicker";
 import { earliestDate } from "@/lib/delivery-dates";
 import { formatMdPhone, normalizeMdPhone } from "@/lib/phone";
-import { MD_DISTRICTS } from "@/lib/md-districts";
 
 export interface DeliveryData {
   method: DeliveryMethod;
@@ -379,23 +378,21 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
                   </div>
                   <div>
                     <label htmlFor="district" className="block text-[#5C564E] text-sm mb-1">{d.districtLabel}</label>
-                    <select
+                    <input
                       id="district"
                       name="f_ds"
                       autoComplete="off"
+                      enterKeyHint="next"
+                      type="text"
                       required
+                      maxLength={80}
                       value={district}
                       onChange={(e) => { setDistrict(e.target.value); clearError('district'); }}
                       aria-invalid={!!errors.district}
                       aria-describedby={describedBy('district')}
-                      className={`${smallInput('district')} appearance-auto`}
-                    >
-                      <option value="" disabled>{w.districtChoose}</option>
-                      {MD_DISTRICTS.map((item) => {
-                        const label = lang === 'ru' ? item.ru : item.ro;
-                        return <option key={item.ro} value={label}>{label}</option>;
-                      })}
-                    </select>
+                      placeholder={d.districtPlaceholder}
+                      className={smallInput('district')}
+                    />
                     <FieldError id="district-err" message={errors.district} />
                   </div>
                 </div>
