@@ -4,7 +4,6 @@
 import { useState } from "react";
 import type { DeliveryMethod } from "@/lib/order-fields";
 import type { CrmOrder, OrderPatch } from "@/lib/crm/model";
-import { MD_DISTRICTS } from "@/lib/md-districts";
 import { METHOD_LABEL } from "./format";
 
 const METHODS: DeliveryMethod[] = ["pickup", "posta", "novapost", "taxi", "later"];
@@ -29,10 +28,6 @@ export default function DeliveryEditor({
   const [branch, setBranch] = useState(order.branch ?? "");
   const [address, setAddress] = useState(order.address ?? "");
   const [saving, setSaving] = useState(false);
-
-  // Старый район не из списка (введён вручную до списка) — оставляем его вариантом выбора.
-  const districtOptions = MD_DISTRICTS.map((d) => d.ru);
-  if (district && !districtOptions.includes(district) && !MD_DISTRICTS.some((d) => d.ro === district)) districtOptions.unshift(district);
 
   const save = async () => {
     setSaving(true);
@@ -72,12 +67,7 @@ export default function DeliveryEditor({
           </label>
           <label className="text-xs text-[#5C564E]">
             Район
-            <select className={input} value={district} onChange={(e) => setDistrict(e.target.value)}>
-              <option value="">— выберите —</option>
-              {districtOptions.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
+            <input className={input} maxLength={80} value={district} onChange={(e) => setDistrict(e.target.value)} autoComplete="off" />
           </label>
           <label className="text-xs text-[#5C564E] col-span-2">
             Город / село
