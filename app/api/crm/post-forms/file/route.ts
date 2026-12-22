@@ -19,8 +19,9 @@ const SAMPLE_ORDER = {
 
 /** PDF по подписанной ссылке (её выдаёт POST /api/crm/post-forms). Только заказы почтой Молдовы. */
 export async function GET(req: Request) {
-  const link = verifyFormsLink(new URL(req.url).searchParams, process.env.TELEGRAM_BOT_TOKEN ?? "", Math.floor(Date.now() / 1000));
-  if (!link || !process.env.TELEGRAM_BOT_TOKEN) return new Response("Ссылка устарела — нажмите кнопку ещё раз", { status: 403 });
+  const params = new URL(req.url).searchParams;
+  const link = verifyFormsLink(params, process.env.TELEGRAM_BOT_TOKEN ?? "", Math.floor(Date.now() / 1000));
+  if (!link || !process.env.TELEGRAM_BOT_TOKEN) return new Response("Ссылка устарела", { status: 403 });
   try {
     const [saved, print, ...orders] = await Promise.all([getSender(), getPrint(), ...link.codes.map((c) => getOrder(c))]);
     const sender = saved ?? (link.test ? SAMPLE_SENDER : null);
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
     return new Response(Buffer.from(pdf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${name}"`,
+        "Content-Disposition": `${params.get("inline") === "1" ? "inline" : "attachment"}; filename="${name}"`,
         "Cache-Control": "private, no-store",
         "Access-Control-Allow-Origin": "*",
       },
