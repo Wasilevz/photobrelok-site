@@ -9,19 +9,22 @@ import { useLanguage } from "@/context/LanguageContext";
 interface ImageCropperProps {
   imageSrc: string;
   onCropDone: (croppedImageUrl: string) => void;
+  /** Принять текущий кадр и все оставшиеся в пачке */
+  onCropAll?: (croppedImageUrl: string) => Promise<void>;
   onSkip?: () => void;
   onCancel: () => void;
   currentIndex?: number;
   total?: number;
 }
 
-export default function ImageCropper({ imageSrc, onCropDone, onSkip, onCancel, currentIndex, total }: ImageCropperProps) {
+export default function ImageCropper({ imageSrc, onCropDone, onCropAll, onSkip, onCancel, currentIndex, total }: ImageCropperProps) {
   const { dict } = useLanguage();
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cropError, setCropError] = useState<string | null>(null);
+  const remaining = (total ?? 1) - (currentIndex ?? 1) + 1;
   const isBatch = total !== undefined && total > 1 && !!onSkip;
 
   useEffect(() => {
@@ -39,7 +42,7 @@ export default function ImageCropper({ imageSrc, onCropDone, onSkip, onCancel, c
     setCroppedAreaPixels(croppedAreaPixels);
   }, []);
 
-  const handleCrop = async () => {
+  const handleCrop = async (all = false) => {
     if (!croppedAreaPixels) return;
 
     setIsProcessing(true);
@@ -48,7 +51,8 @@ export default function ImageCropper({ imageSrc, onCropDone, onSkip, onCancel, c
       const croppedImageBlob = await getCroppedImg(imageSrc, croppedAreaPixels);
       if (croppedImageBlob) {
         const croppedImageUrl = URL.createObjectURL(croppedImageBlob);
-        onCropDone(croppedImageUrl);
+        if (all && onCropAll) await onCropAll(croppedImageUrl);
+        else onCropDone(croppedImageUrl);
       }
     } catch (e) {
       console.error("Ошибка при обрезке:", e);
@@ -89,8 +93,9 @@ export default function ImageCropper({ imageSrc, onCropDone, onSkip, onCancel, c
         className="bg-zinc-900 px-4 py-4 sm:p-6 flex flex-col items-center gap-3 sm:gap-4 flex-none"
         style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}
       >
+        <p className="w-full max-w-md text-center text-[13px] text-zinc-300">{dict.cropper.hint}</p>
         <div className="w-full max-w-md">
-          <div className="flex justify-between text-xs text-zinc-500 mb-1">
+          <div className="flex justify-between text-xs text-zinc-400 mb-1">
             <span>{dict.cropper.zoomLow}</span>
             <span>{dict.cropper.zoomHigh}</span>
           </div>
@@ -121,7 +126,7 @@ export default function ImageCropper({ imageSrc, onCropDone, onSkip, onCancel, c
             {isBatch ? dict.cropper.skip : dict.cropper.cancel}
           </button>
           <button
-            onClick={handleCrop}
+            onClick={() => handleCrop()}
             disabled={isProcessing || !croppedAreaPixels}
             className="flex-1 py-3 px-4 bg-white text-black rounded-lg font-bold hover:bg-zinc-200 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
@@ -135,6 +140,16 @@ export default function ImageCropper({ imageSrc, onCropDone, onSkip, onCancel, c
             )}
           </button>
         </div>
+        {isBatch && onCropAll && remaining > 1 && (
+          <button
+            type="button"
+            onClick={() => handleCrop(true)}
+            disabled={isProcessing || !croppedAreaPixels}
+            className="w-full max-w-md min-h-[48px] px-4 rounded-lg bg-[#FFC400] text-[#191715] font-bold hover:bg-[#E6B000] transition-colors disabled:opacity-50"
+          >
+            {dict.cropper.acceptAll(remaining)}
+          </button>
+        )}
       </div>
     </div>
   );

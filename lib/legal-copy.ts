@@ -55,7 +55,7 @@ export const legalCopy: Record<LegalLocale, LegalCopy> = {
     },
     banner: {
       title: "Мы используем cookie",
-      text: "Необходимые cookie обеспечивают работу сайта. Аналитика и реклама включаются только с вашего согласия. Подробнее — в политике cookie.",
+      text: "Необходимые cookie нужны для работы сайта. Аналитика и реклама — только с вашего согласия.",
       acceptAll: "Принять все",
       necessaryOnly: "Только необходимые",
       settings: "Настроить",
@@ -249,13 +249,6 @@ export const legalCopy: Record<LegalLocale, LegalCopy> = {
                 "Мы",
               ],
               [
-                "photobrelok_occasion",
-                "Необходимые",
-                "Выбранный повод для подарка в конструкторе",
-                "До очистки данных браузера",
-                "Мы",
-              ],
-              [
                 "photobrelok_consent",
                 "Необходимые",
                 "Запоминание вашего выбора в отношении cookie",
@@ -323,7 +316,7 @@ export const legalCopy: Record<LegalLocale, LegalCopy> = {
     },
     banner: {
       title: "Folosim cookie-uri",
-      text: "Cookie-urile necesare asigură funcționarea site-ului. Analiza și publicitatea se activează doar cu acordul dumneavoastră. Detalii — în politica privind cookie-urile.",
+      text: "Cookie-urile necesare asigură funcționarea site-ului. Analiza și publicitatea — doar cu acordul dumneavoastră.",
       acceptAll: "Acceptă toate",
       necessaryOnly: "Doar necesare",
       settings: "Setări",
@@ -517,13 +510,6 @@ export const legalCopy: Record<LegalLocale, LegalCopy> = {
                 "photobrelok_lang",
                 "Necesare",
                 "Memorarea limbii interfeței alese",
-                "Până la curățarea datelor browserului",
-                "Noi",
-              ],
-              [
-                "photobrelok_occasion",
-                "Necesare",
-                "Ocazia aleasă pentru cadou în constructor",
                 "Până la curățarea datelor browserului",
                 "Noi",
               ],

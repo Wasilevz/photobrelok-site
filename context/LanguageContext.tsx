@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useSyncExternalStore, useCallback, ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { translations, Locale, Dict } from "@/lib/i18n";
 
 const STORAGE_KEY = "photobrelok_lang";
@@ -8,7 +9,11 @@ const STORAGE_KEY = "photobrelok_lang";
 // нативное 'storage' событие срабатывает только в ДРУГИХ вкладках.
 const LANG_CHANGE_EVENT = "photobrelok_lang_change";
 
+/** У румынской главной свой адрес (/ro): так её видит Google и на неё можно вести рекламу. */
+const RO_PATH = "/ro";
+
 function getSnapshot(): Locale {
+  if (window.location.pathname === RO_PATH) return "ro";
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === "ru" || saved === "ro") return saved;
@@ -16,11 +21,6 @@ function getSnapshot(): Locale {
   } catch {
     // localStorage недоступен (приватный режим и т.п.) — используем русский по умолчанию
   }
-  return "ru";
-}
-
-// На сервере всегда отдаём "ru", чтобы не было расхождения с клиентским рендером при гидратации
-function getServerSnapshot(): Locale {
   return "ru";
 }
 
@@ -42,7 +42,21 @@ interface LanguageContextValue {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  // Сервер знает только адрес: /ro отдаём на румынском, остальное на русском. Клиент при гидратации
+  // начинает с того же значения, поэтому расхождения нет.
+  const getServerSnapshot = (): Locale => (pathname === RO_PATH ? "ro" : "ru");
   const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
+  // Пришли сразу на /ro: запоминаем язык, чтобы политика и «Спасибо» тоже открылись на румынском
+  useEffect(() => {
+    if (pathname !== RO_PATH) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, "ro");
+    } catch {
+      // localStorage недоступен: язык всё равно задаёт адрес
+    }
+  }, [pathname]);
 
   // Язык документа должен совпадать с языком интерфейса (WCAG 3.1.1)
   useEffect(() => {
@@ -54,6 +68,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       window.localStorage.setItem(STORAGE_KEY, l);
     } catch {
       // язык не сохранится между визитами, но переключение в этой сессии всё равно сработает
+    }
+    // На главной меняем адрес без перезагрузки: загруженные в конструктор фото остаются на месте
+    const { pathname: path, search, hash } = window.location;
+    if (path === "/" || path === RO_PATH) {
+      window.history.replaceState(window.history.state, "", (l === "ro" ? RO_PATH : "/") + search + hash);
     }
     window.dispatchEvent(new Event(LANG_CHANGE_EVENT));
   }, []);

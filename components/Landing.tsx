@@ -3,10 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import FilmDateStamp from "@/components/FilmDateStamp";
 import PhotoConstructor from "@/components/PhotoConstructor";
 import { useLanguage } from "@/context/LanguageContext";
 import {
-  ADDRESS,
   EMAIL,
   CONTACT_PHONE,
   CONTACT_PHONE_DISPLAY,
@@ -17,170 +17,109 @@ import {
   telegramLink,
 } from "@/lib/contacts";
 import { track } from "@/lib/analytics";
-import { landingCopy, faqCopy, occasionCopy } from "@/lib/landing-copy";
+import { landingCopy, faqCopy, photoTipsCopy } from "@/lib/landing-copy";
 import { legalCopy } from "@/lib/legal-copy";
-import { useOccasion } from "@/lib/occasion-store";
 import { useConsent } from "@/lib/consent";
 import { captureSource } from "@/lib/source";
 
-function HeroProductVideo({ lang }: { lang: "ru" | "ro" }) {
+function HeroLoop({ lang }: { lang: "ru" | "ro" }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
-  const [playing, setPlaying] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
   // Если человек сам поставил на паузу, прокрутка не должна возобновлять видео
   const userPaused = useRef(false);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      video.removeAttribute("autoplay");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       video.pause();
       userPaused.current = true;
       return;
     }
     video.play().then(() => track("video_play")).catch(() => {});
-
-    if (typeof IntersectionObserver !== "undefined") {
-      const io = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) {
-            if (!userPaused.current) video.play().catch(() => {});
-          } else {
-            video.pause();
-          }
-        },
-        { threshold: 0.15 }
-      );
-      io.observe(video);
-      return () => io.disconnect();
-    }
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) video.pause();
+        else if (!userPaused.current) video.play().catch(() => {});
+      },
+      { threshold: 0.15 }
+    );
+    io.observe(video);
+    return () => io.disconnect();
   }, []);
 
   const togglePlay = () => {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) {
-      userPaused.current = false;
-      video.play().catch(() => {});
-    } else {
-      userPaused.current = true;
-      video.pause();
-    }
-    setPlaying(!video.paused);
-    track(video.paused ? "video_pause" : "video_resume");
+    userPaused.current = !video.paused;
+    track(video.paused ? "video_resume" : "video_pause");
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
   };
 
-  const toggleMute = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = !video.muted;
-    setMuted(video.muted);
-    if (!video.muted) video.play().catch(() => {});
-    track(video.muted ? "video_mute" : "video_unmute");
-  };
-
-  if (failed) {
-    return (
-      <Image
-        className="photo-main"
-        src="/images/hero-keychain.jpg"
-        alt={
-          lang === "ru"
-            ? "Брелок-катушка Kodak с фото на красном шарфе"
-            : "Breloc-casetă Kodak cu poze pe eșarfă roșie"
-        }
-        width={600}
-        height={900}
-        priority
-      />
-    );
-  }
+  const label = playing
+    ? lang === "ru" ? "Пауза" : "Pauză"
+    : lang === "ru" ? "Воспроизвести видео" : "Redă videoclipul";
 
   return (
     <div className="hero-video-wrap">
-      <video
-        ref={videoRef}
-        className="hero-video"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        poster="/media/hero-product.jpg"
-        onError={() => setFailed(true)}
-        onLoadedMetadata={() => setPlaying(!videoRef.current?.paused)}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        aria-label={
-          lang === "ru"
-            ? "Видео: как выглядит брелок-катушка с вашими фото"
-            : "Video: cum arată brelocul-casetă cu pozele tale"
-        }
-      >
-        <source src="/media/hero-product.mp4" type="video/mp4" />
-      </video>
-      <button
-        type="button"
-        className="hero-video-mute hero-video-play"
-        onClick={togglePlay}
-        aria-pressed={!playing}
-        aria-label={
-          playing
-            ? lang === "ru"
-              ? "Пауза"
-              : "Pauză"
-            : lang === "ru"
-              ? "Воспроизвести видео"
-              : "Redă videoclipul"
-        }
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          {playing ? (
-            <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
-          ) : (
-            <path d="M8 5v14l11-7z" />
-          )}
-        </svg>
-      </button>
-      <button
-        type="button"
-        className="hero-video-mute"
-        onClick={toggleMute}
-        aria-label={
-          muted
-            ? lang === "ru"
-              ? "Включить звук"
-              : "Pornește sunetul"
-            : lang === "ru"
-              ? "Выключить звук"
-              : "Oprește sunetul"
-        }
-      >
-        {muted ? (
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M11 5L6 9H3v6h3l5 4V5z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-            <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        ) : (
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M11 5L6 9H3v6h3l5 4V5z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-            <path d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        )}
-      </button>
+      <div className="film-edge film-edge-top" aria-hidden="true">
+        {["11", "PHOTOBRELOK 200", "12", "12A", "PHOTOBRELOK 200", "13"].map((mark, i) => (
+          <span key={i}>{mark}</span>
+        ))}
+      </div>
+      <div className="film-frames">
+        <div className="film-frame" aria-hidden="true">
+          <Image src="/images/gallery-5.jpg" alt="" fill sizes="(max-width: 599px) 250px, (max-width: 899px) 46vw, 36vw" />
+        </div>
+        <div className="film-frame film-frame-main">
+          <video
+            ref={videoRef}
+            className="hero-video"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster="/media/hero-loop.jpg"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            aria-label={
+              lang === "ru"
+                ? "Видео: из катушки-брелока вытягивают плёнку с фотографиями"
+                : "Video: filmul cu poze iese din caseta-breloc"
+            }
+          >
+            <source src="/media/hero-loop.mp4" type="video/mp4" />
+          </video>
+          <button type="button" className="hero-video-toggle" onClick={togglePlay} aria-label={label}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5v14l11-7z" />}
+            </svg>
+          </button>
+          <FilmDateStamp />
+        </div>
+        <div className="film-frame" aria-hidden="true">
+          <Image src="/images/gallery-4.jpg" alt="" fill sizes="(max-width: 599px) 250px, (max-width: 899px) 46vw, 36vw" />
+        </div>
+      </div>
+      <div className="film-edge film-edge-bottom" aria-hidden="true">
+        {["11A", "12", "12A", "13"].map((mark) => (
+          <span key={mark}>▸ {mark}</span>
+        ))}
+      </div>
     </div>
   );
 }
 
+// Сначала кадры, где видно сами фотографии на плёнке
 const memories = [
-  { src: "/images/gallery-1.jpg", alt: "Брелки на красной ткани со свечами / Brelocuri pe pânză roșie" },
   { src: "/images/gallery-2.jpg", alt: "Брелок-плёнка в руках / Breloc-film în mâini" },
-  { src: "/images/gallery-3.jpg", alt: "Брелки-катушки на фоне цветов / Brelocuri lângă flori" },
-  { src: "/images/gallery-4.jpg", alt: "Брелок с фото в руках / Breloc cu poze în mâini" },
   { src: "/images/gallery-5.jpg", alt: "Плёнка с семейными фото / Film cu poze de familie" },
+  { src: "/images/gallery-4.jpg", alt: "Брелок с фото в руках / Breloc cu poze în mâini" },
+  { src: "/images/gallery-3.jpg", alt: "Брелки-катушки на фоне цветов / Brelocuri lângă flori" },
+  { src: "/images/gallery-1.jpg", alt: "Брелки на красной ткани со свечами / Brelocuri pe pânză roșie" },
 ];
 
 const reviewShots = [
@@ -225,10 +164,9 @@ const altFor = (alt: string, lang: "ru" | "ro") => {
 
 export default function Landing() {
   const { lang, setLang } = useLanguage();
-  const { occasion, setOccasion } = useOccasion();
   const t = landingCopy[lang];
   const faq = faqCopy[lang];
-  const occasions = occasionCopy[lang];
+  const photoTips = photoTipsCopy[lang];
   const [mobileCtaHidden, setMobileCtaHidden] = useState(false);
   // Нижняя панель не должна перекрывать главную кнопку: показываем её, только когда кнопка героя ушла с экрана
   const [heroCtaVisible, setHeroCtaVisible] = useState(true);
@@ -237,8 +175,8 @@ export default function Landing() {
   const [photoCount, setPhotoCount] = useState(0);
   const [ytReady, setYtReady] = useState(false);
   const howVideoRef = useRef<HTMLDivElement>(null);
-  // Open price (index 1) + guarantee (index 3) FAQs — these are the top conversion objections
-  const [openFaq, setOpenFaq] = useState<number[]>([1, 3]);
+  // Открыт первый вопрос: цена и состав — главное возражение
+  const [openFaq, setOpenFaq] = useState<number[]>([0]);
   const builderRef = useRef<HTMLElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const subnavRef = useRef<HTMLElement>(null);
@@ -360,13 +298,10 @@ export default function Landing() {
 
   // source — какая именно кнопка нажата (hero, reviews, gift, final, sticky): нужно для воронки.
   // builder_start теперь считает только реальное начало выбора фото (в конструкторе).
-  const scrollToConstructor = () => {
-    const el = document.getElementById("constructor") || document.getElementById("builder");
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
   const scrollToBuilder = (source: string) => {
     track("hero_cta", { source });
-    scrollToConstructor();
+    const el = document.getElementById("constructor") || document.getElementById("builder");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
@@ -457,201 +392,35 @@ export default function Landing() {
 
       <main id="top">
         <section className="hero">
-          <div className="wrap">
-            <div className="hero-card hero-unified">
-              <div className="hero-unified-copy">
-                <p className="eyebrow">
-                  <span className="eyebrow-dot" aria-hidden="true" />
-                  {t.eyebrow}
-                </p>
-                <h1>{t.heroTitle}</h1>
-                <p className="lead">{t.heroLead}</p>
-                <div className="hero-price-block">
-                  <div className="hero-price">{t.heroPrice}</div>
-                  <p className="hero-price-note">{t.heroPriceNote}</p>
-                  <p className="hero-price-anchor">
-                    <span>{t.priceAnchor}</span>
-                  </p>
-                </div>
-                <div className="offer-divider" />
-                <ul className="offer-list offer-list-plain hero-feats">
-                  <li>
-                    <span className="offer-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
-                        <path d="M8 12.5l2.5 2.5L16 9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </span>
-                    <div>
-                      <strong>{t.heroFeat1Title}</strong>
-                      <span>{t.heroFeat1Text}</span>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="offer-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
-                        <path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </span>
-                    <div>
-                      <strong>{t.heroFeat2Title}</strong>
-                      <span>{t.heroFeat2Text}</span>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="offer-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                        <rect x="2.5" y="6" width="19" height="12" rx="2" stroke="currentColor" strokeWidth="1.8" />
-                        <path d="M2.5 10h19" stroke="currentColor" strokeWidth="1.8" />
-                        <path d="M6 14h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                      </svg>
-                    </span>
-                    <div>
-                      <strong>{t.heroFeat3Title}</strong>
-                      <span>{t.heroFeat3Text}</span>
-                    </div>
-                  </li>
-                </ul>
-                <button type="button" ref={heroCtaRef} className="hero-cta-btn" onClick={() => scrollToBuilder("hero")}>
-                  <span key={photoCount >= 6 ? "ready" : "start"} className="cta-swap">{photoCount >= 6 ? t.priceCta : t.heroCta}</span>
-                  <span className="cta-arrow" aria-hidden="true">→</span>
-                </button>
-                <p className="hero-conditions">{t.conditionsLine}</p>
-                <p className="hero-trust">{t.trustLine}</p>
-                <a className="hero-proof" href="#reviews">
-                  {ORDERS_DONE ? <strong>{t.proofCount.replace("{n}", ORDERS_DONE.toLocaleString(lang === "ru" ? "ru-RU" : "ro-RO"))}</strong> : null}
-                  <span>{t.proofLink}</span>
-                  <span aria-hidden="true">→</span>
-                </a>
-              </div>
-              <div className="hero-unified-media">
-                <HeroProductVideo lang={lang} />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="pain">
-          <div className="wrap center" data-stagger>
-            <h2>{t.painTitle}</h2>
-            <p className="lead">{t.painLead}</p>
-            <p className="hand" style={{ fontSize: 32, marginTop: 8 }}>
-              {t.painHand}
-            </p>
-          </div>
-        </section>
-
-        <section className="steps-sec" id="steps">
-          <div className="wrap" data-stagger>
-            <p className="steps-eyebrow">{t.stepsEyebrow}</p>
-            <h2>{t.stepsTitle}</h2>
-            <ol className="steps steps-strip">
-              {[
-                [t.step1, t.step1t],
-                [t.step2, t.step2t],
-                [t.step3, t.step3t],
-              ].map(([title, text], i) => (
-                <li className="step" key={title}>
-                  <div className="step-num" aria-hidden="true">{i + 1}</div>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section className="builder" id="builder" ref={builderRef}>
-          <div className="wrap">
-            <h2>{t.builderTitle}</h2>
-            <p className="lead">{t.builderLead}</p>
-            {occasion ? (
-              <div className="occasion-chip" role="status">
-                {t.occasionSelected}: {occasion}
-                <button type="button" className="occasion-chip-x" onClick={() => setOccasion("")}>
-                  · {t.occasionChange}
-                </button>
-              </div>
-            ) : null}
-          </div>
-          <PhotoConstructor />
-        </section>
-
-        <section id="reviews" className="reviews-sec">
-          <div className="wrap" data-stagger>
-            <h2>{t.reviewsTitle}</h2>
-            <p className="lead">{t.reviewsLead}</p>
-
-            <div className="reviews-wall occ-rail" data-stagger role="region" tabIndex={0} aria-label={t.reviewsTitle}>
-              {reviewShots.map((shot) => (
-                <figure key={shot.src} className="review-shot">
-                  <Image
-                    src={shot.src}
-                    alt={altFor(shot.alt, lang)}
-                    width={1200}
-                    height={1800}
-                    sizes="(max-width: 767px) 72vw, 280px"
-                    loading="lazy"
-                  />
-                </figure>
-              ))}
-            </div>
-
-            <p className="memories-hint">{t.reviewsHint}</p>
-            <div style={{ textAlign: "center", marginTop: 32 }}>
-              <button type="button" className="hero-cta-btn" onClick={() => scrollToBuilder("reviews")} style={{ display: "inline-flex" }}>
-                <span>{t.reviewsCta}</span>
-                <span aria-hidden="true">→</span>
+          <div className="wrap hero-grid">
+            <div className="hero-copy">
+              <h1>
+                {t.heroTitle}{" "}
+                <small>{t.heroSubtitle}</small>
+              </h1>
+              <p className="hero-offer">
+                <strong>{t.heroPrice}</strong>
+                <span>{t.heroOffer}</span>
+              </p>
+              <button type="button" ref={heroCtaRef} className="hero-cta-btn" onClick={() => scrollToBuilder("hero")}>
+                <span key={photoCount >= 6 ? "ready" : "start"} className="cta-swap">{photoCount >= 6 ? t.priceCta : t.heroCta}</span>
+                <span className="cta-arrow" aria-hidden="true">→</span>
               </button>
+              <p className="hero-lead">{t.heroLead}</p>
+              <p className="hero-lead">{t.heroTiming}</p>
+              <a className="hero-proof" href="#reviews">
+                {ORDERS_DONE ? <strong>{t.proofCount.replace("{n}", ORDERS_DONE.toLocaleString(lang === "ru" ? "ru-RU" : "ro-RO"))}</strong> : null}
+                <span>{t.proofLink}</span>
+              </a>
             </div>
+            <HeroLoop lang={lang} />
           </div>
         </section>
 
-        <section className="examples" id="occasions">
-          <div className="wrap" data-stagger>
-            <h2>{t.occTitle}</h2>
-            <p className="lead">{t.occLead}</p>
-            <div className="gallery occ-rail" data-stagger>
-              {occasions.map((item, i) => (
-                <figure key={item.title}>
-                  <Image
-                    src={exampleMeta[i].src}
-                    alt={altFor(exampleMeta[i].alt, lang)}
-                    width={900}
-                    height={600}
-                    sizes="(max-width: 767px) 77vw, 340px"
-                    loading="lazy"
-                  />
-                  <figcaption>
-                    <div>
-                      <strong style={{ display: "block", fontSize: 18, marginBottom: 6 }}>
-                        {item.title}
-                      </strong>
-                      {item.text}
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm occ-btn"
-                        onClick={() => {
-                          setOccasion(item.title);
-                          track("select_occasion", { occasion: item.title });
-                          scrollToConstructor();
-                        }}
-                      >
-                        {lang === "ru" ? `Создать — ${item.title.toLowerCase()}` : `Creează — ${item.title.toLowerCase()}`}
-                      </button>
-                    </div>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Memories — horizontal swipe */}
         <section className="memories" id="memories">
           <div className="wrap center" data-stagger>
             <h2>{t.memoriesTitle}</h2>
+            <p className="lead">{t.memoriesLead}</p>
             <div
               className="memories-rail"
               data-stagger
@@ -675,20 +444,91 @@ export default function Landing() {
           </div>
         </section>
 
+        <section className="steps-sec" id="steps">
+          <div className="wrap" data-stagger>
+            <h2>{t.stepsTitle}</h2>
+            <ol className="steps steps-strip">
+              {[
+                [t.step1, t.step1t],
+                [t.step2, t.step2t],
+                [t.step3, t.step3t],
+              ].map(([title, text], i) => (
+                <li className="step" key={title}>
+                  <div className="step-num" aria-hidden="true">{i + 1}</div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="builder" id="builder" ref={builderRef}>
+          <div className="wrap">
+            <h2>{t.builderTitle}</h2>
+            <p className="lead">{t.builderLead}</p>
+          </div>
+          <PhotoConstructor />
+        </section>
+
+        {/* Подсказка «какие фото выбрать» сразу под конструктором: здесь человек чаще всего сомневается */}
+        <section className="tips-sec" id="tips">
+          <div className="wrap" data-stagger>
+            <h2>{t.tipsTitle}</h2>
+            <p className="lead">{t.tipsLead}</p>
+            <div className="tips-rail" role="region" tabIndex={0} aria-label={t.tipsTitle}>
+              {photoTips.map((tip, i) => (
+                <figure key={tip.title}>
+                  <Image
+                    src={exampleMeta[i].src}
+                    alt={altFor(exampleMeta[i].alt, lang)}
+                    width={900}
+                    height={600}
+                    sizes="(max-width: 899px) 78vw, 330px"
+                    loading="lazy"
+                  />
+                  <figcaption>
+                    <h3>{tip.title}</h3>
+                    <p>{tip.text}</p>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="reviews" className="reviews-sec">
+          <div className="wrap" data-stagger>
+            <h2>{t.reviewsTitle}</h2>
+            <p className="lead">{t.reviewsLead}</p>
+
+            <div className="reviews-wall occ-rail" data-stagger role="region" tabIndex={0} aria-label={t.reviewsTitle}>
+              {reviewShots.map((shot) => (
+                <figure key={shot.src} className="review-shot">
+                  <Image
+                    src={shot.src}
+                    alt={altFor(shot.alt, lang)}
+                    width={1200}
+                    height={1800}
+                    sizes="(max-width: 767px) 72vw, 280px"
+                    loading="lazy"
+                  />
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section id="price" className="offer-sec">
           <div className="wrap">
             <div className="offer-grid" data-stagger>
-              {/* Yellow offer card */}
               <div className="offer-card">
-                <p className="offer-eyebrow">{t.priceTitle}</p>
+                <h2 className="offer-title">{t.priceTitle}</h2>
                 <div className="offer-price">{t.priceBig}</div>
-                <p className="offer-tagline">{t.priceText}</p>
-                <p className="offer-second">{t.secondOffer}</p>
                 <p className="offer-price-anchor">
                   <span>{t.priceAnchor}</span>
                 </p>
                 <div className="offer-divider" />
-                <p className="offer-include-title">{t.includeLead}</p>
                 <ul className="offer-list offer-include">
                   {t.includeItems.map((item) => (
                     <li key={item}>
@@ -704,47 +544,13 @@ export default function Landing() {
                     </li>
                   ))}
                 </ul>
-              </div>
-
-              {/* Risk-free side */}
-              <div className="offer-side">
-                <h2 className="offer-risk-title">{t.riskTitle}</h2>
-                <ul className="offer-list offer-list-plain">
-                  <li>
-                    <span className="offer-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" stroke="currentColor" strokeWidth="1.8" />
-                        <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.8" />
-                      </svg>
-                    </span>
-                    <div>
-                      <strong>{t.riskItem1Title}</strong>
-                      <span>{t.riskItem1Text}</span>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="offer-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                        <rect x="2.5" y="6" width="19" height="12" rx="2" stroke="currentColor" strokeWidth="1.8" />
-                        <path d="M2.5 10h19" stroke="currentColor" strokeWidth="1.8" />
-                        <path d="M6 14h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                      </svg>
-                    </span>
-                    <div>
-                      <strong>{t.riskItem2Title}</strong>
-                      <span>{t.riskItem2Text}</span>
-                    </div>
-                  </li>
-                </ul>
-
-                <button
-                  type="button"
-                  className="offer-cta"
-                  onClick={() => scrollToBuilder("price")}
-                >
+                <p className="offer-second">{t.secondOffer}</p>
+                <button type="button" className="offer-cta" onClick={() => scrollToBuilder("price")}>
                   <span>{t.offerCta}</span>
-                  <span aria-hidden="true">→</span>
+                  <span className="cta-arrow" aria-hidden="true">→</span>
                 </button>
+              </div>
+              <div className="offer-side">
                 <figure className="offer-side-photo">
                   <Image
                     src="/media/hero-poster.jpg"
@@ -756,9 +562,43 @@ export default function Landing() {
                   />
                   <figcaption>{t.offerPhotoCaption}</figcaption>
                 </figure>
+                <div className="offer-delivery">
+                <h2 className="offer-delivery-title">{t.deliveryTitle}</h2>
+                <div className="offer-delivery-row">
+                  <div>
+                    <div className="offer-delivery-head">
+                      <strong>{t.deliveryPickup}</strong>
+                      <em>{t.deliveryPickupPrice}</em>
+                    </div>
+                    <p>{t.deliveryPickupPlace}</p>
+                  </div>
+                </div>
+                <div className="offer-delivery-row">
+                  <div>
+                    <div className="offer-delivery-head">
+                      <strong>{t.deliveryPosta}</strong>
+                      <em>{t.deliveryPostaPrice}</em>
+                    </div>
+                    <p>{t.deliveryPostaNote}</p>
+                  </div>
+                </div>
+                <div className="offer-delivery-row">
+                  <div>
+                    <div className="offer-delivery-head">
+                      <strong>{t.deliveryNova}</strong>
+                      <em>{t.deliveryNovaPrice}</em>
+                    </div>
+                    <p>{t.deliveryNovaNote}</p>
+                  </div>
+                </div>
+                <p className="offer-urgent">
+                  <strong>{t.urgentTitle}</strong> {t.urgentText}
+                </p>
+              </div>
               </div>
             </div>
-
+            <p className="offer-facts">{t.factsText}</p>
+            <h2 className="offer-chat-title">{t.chatTitle}</h2>
             <div className="offer-chat-links">
               <a
                 className="offer-tg offer-tg-btn"
@@ -788,51 +628,6 @@ export default function Landing() {
                 </svg>
                 {lang === "ru" ? "Написать в Instagram" : "Scrie pe Instagram"}
               </a>
-            </div>
-
-            <div className="offer-bottom">
-              <div className="offer-delivery">
-                <h2 className="offer-delivery-title">{t.deliveryTitle}</h2>
-                <div className="offer-delivery-row">
-                  <div>
-                    <div className="offer-delivery-head">
-                      <strong>{t.deliveryPickup}</strong>
-                      <em>{t.deliveryPickupPrice}</em>
-                    </div>
-                    <p>{t.deliveryPickupPlace}</p>
-                  </div>
-                </div>
-                <div className="offer-delivery-row">
-                  <div>
-                    <div className="offer-delivery-head">
-                      <strong>{t.deliveryPosta}</strong>
-                      <em>{t.deliveryPostaPrice}</em>
-                    </div>
-                    <p>{t.deliveryPostaNote}</p>
-                  </div>
-                </div>
-                <div className="offer-delivery-row">
-                  <div>
-                    <div className="offer-delivery-head">
-                      <strong>{t.deliveryNova}</strong>
-                      <em>{t.deliveryNovaPrice}</em>
-                    </div>
-                    <p>{t.deliveryNovaNote}</p>
-                  </div>
-                </div>
-            </div>
-
-            <div className="offer-facts">
-              <p className="offer-facts-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                  <path d="M8.5 12l2.5 2.5L15.5 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                {t.factsTitle}
-              </p>
-              <p>{t.factsText1}</p>
-              <p>{t.factsText2}</p>
-            </div>
             </div>
           </div>
         </section>
@@ -873,9 +668,6 @@ export default function Landing() {
                 </button>
               )}
             </div>
-
-            <p className="video-hint">{t.howUseHint}</p>
-
           </div>
         </section>
 
@@ -915,7 +707,6 @@ export default function Landing() {
         <section className="final final-cta" id="order">
           <div className="wrap final-cta-grid" data-stagger>
             <div className="final-cta-copy">
-              <p className="final-eyebrow">{t.finalEyebrow}</p>
               <h2 className="final-title">{t.finalTitle}</h2>
               <p className="final-lead">{t.finalLead}</p>
             </div>
@@ -948,7 +739,7 @@ export default function Landing() {
                 <path d="M12 21s7-5.2 7-11a7 7 0 10-14 0c0 5.8 7 11 7 11z" stroke="currentColor" strokeWidth="1.8" />
                 <circle cx="12" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.8" />
               </svg>
-              <span>{ADDRESS} · {lang === "ru" ? "Кишинёв" : "Chișinău"}</span>
+              <span>{t.footerAddress}</span>
             </li>
             <li>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">

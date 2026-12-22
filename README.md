@@ -117,6 +117,7 @@ Dev: `npm run dev --webpack`
 ## Структура
 
 ```
+app/page.tsx, app/ro/page.tsx # главная: русская (/) и румынская (/ro)
 components/Landing.tsx        # секции лендинга
 components/PhotoConstructor.tsx # пошаговый конструктор
 components/LandingV2.tsx      # новый макет главной (за флагом)

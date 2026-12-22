@@ -944,7 +944,7 @@ a {
 .pb h1,
 .pb h2,
 .pb h3 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
@@ -1622,7 +1622,7 @@ textarea):focus-visible {
 
 .pb .final-title {
   margin: 0 0 18px;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif), Georgia, 'Times New Roman', serif;
   font-size: clamp(36px, 9vw, 56px);
   font-weight: 700;
   line-height: 1.12;
@@ -3317,4 +3317,703 @@ body {
    Без position: relative она растягивалась на всю шапку и перекрывала ссылки разделов на десктопе. */
 .pb .hd .logo {
   position: relative;
+}
+
+
+/* ===================================================================
+   Главная, декабрь 2026: новый первый экран, галерея выше, подсказки по фото,
+   цена и доставка рядом.
+   =================================================================== */
+.pb section {
+  padding: 40px 0;
+}
+
+.pb h1,
+.pb h2 {
+  font-weight: 700;
+}
+
+/* Первый экран. Телефон: видео, заголовок, цена и кнопка помещаются без прокрутки, даже с плашкой cookie. */
+.pb .hero {
+  padding: 4px 0 28px;
+}
+
+.pb .hero-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.pb .hero-video-wrap {
+  order: -1;
+  aspect-ratio: auto !important;
+  height: clamp(150px, 27svh, 300px);
+  max-height: none !important;
+  border-radius: 18px;
+  background: #111;
+}
+
+.pb .hero-video {
+  object-position: 50% 45%;
+}
+
+.pb .hero-video-toggle {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(33, 29, 24, 0.72);
+  color: #fff;
+  cursor: pointer;
+}
+
+.pb .hero-video-toggle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pb .hero .hero-copy h1 {
+  max-width: none;
+  margin: 0 0 10px;
+  font-size: clamp(25px, 7.4vw, 40px);
+  line-height: 1.12;
+  text-align: left;
+}
+
+.pb .hero-offer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 10px;
+}
+
+.pb .hero-offer strong {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.pb .hero-offer span {
+  max-width: 13em;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.pb .hero-copy .hero-cta-btn {
+  margin: 0 0 16px;
+}
+
+.pb .hero-lead {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+@media (min-width: 900px) {
+  .pb section {
+    padding: 64px 0;
+  }
+
+  .pb .hero {
+    padding: 28px 0 56px;
+  }
+
+  .pb .hero-grid {
+    grid-template-columns: 1fr minmax(0, 620px);
+    align-items: center;
+    gap: 56px;
+  }
+
+  .pb .hero-video-wrap {
+    order: 0;
+    max-width: none !important;
+    height: auto;
+    aspect-ratio: 5 / 4 !important;
+  }
+
+  .pb .hero .hero-copy h1 {
+    margin-bottom: 24px;
+    font-size: clamp(42px, 4.3vw, 60px);
+  }
+
+  .pb .hero-offer {
+    margin-bottom: 20px;
+  }
+
+  .pb .hero-offer strong {
+    font-size: 46px;
+  }
+
+  .pb .hero-offer span {
+    font-size: 17px;
+  }
+
+  .pb .hero-copy .hero-cta-btn {
+    width: auto;
+    min-width: 320px;
+    margin-bottom: 24px;
+  }
+
+  .pb .hero-lead {
+    max-width: 34em;
+    font-size: 17px;
+  }
+}
+
+/* Галерея сразу под первым экраном */
+.pb .memories {
+  padding-top: 28px;
+}
+
+@media (min-width: 900px) {
+  .pb .memories-rail img {
+    height: 300px !important;
+  }
+}
+
+/* Конструктор ближе к своему заголовку */
+.pb .steps-sec {
+  padding-bottom: 8px;
+}
+
+.pb .builder {
+  padding-bottom: 0;
+}
+
+/* Какие фото выбрать */
+.pb .tips-sec {
+  background: #F0E8DA;
+}
+
+.pb .tips-rail {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin-top: 20px;
+}
+
+.pb .tips-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.pb .tips-rail:focus-visible {
+  outline: 3px solid var(--accent-press);
+  outline-offset: 4px;
+}
+
+.pb .tips-rail figure {
+  flex: 0 0 min(76vw, 300px);
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.pb .tips-rail img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.pb .tips-rail h3 {
+  margin: 12px 0 4px;
+  font-family: var(--font);
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.pb .tips-rail p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+@media (min-width: 900px) {
+  .pb .tips-rail {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 32px;
+  }
+}
+
+/* Отзывы: сторис видно целиком */
+.pb .reviews-wall.occ-rail figure,
+.pb .review-shot {
+  aspect-ratio: 9 / 16;
+}
+
+.pb .reviews-wall.occ-rail img {
+  height: 100% !important;
+}
+
+@media (max-width: 899px) {
+  .pb .reviews-wall.occ-rail figure,
+  .pb .review-shot {
+    flex-basis: min(58vw, 260px) !important;
+  }
+}
+
+/* Цена и доставка */
+.pb .offer-sec {
+  padding: 40px 0;
+}
+
+.pb .offer-title {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.pb .offer-card .offer-list {
+  gap: 10px;
+}
+
+.pb .offer-card .offer-list span {
+  margin-top: 0;
+  opacity: 1;
+}
+
+.pb .offer-card .offer-icon {
+  display: inline-flex;
+}
+
+.pb .offer-card .offer-second {
+  margin: 18px 0;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.pb .offer-side-photo {
+  margin: 0;
+}
+
+.pb .offer-delivery-title {
+  font-size: 24px;
+}
+
+.pb .offer-urgent {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.pb .offer-facts {
+  display: block;
+  margin: 24px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.pb .offer-chat-title {
+  margin: 32px 0 0;
+  font-size: 24px;
+}
+
+.pb .offer-chat-links {
+  margin-top: 16px;
+}
+
+@media (min-width: 900px) {
+  .pb .offer-sec {
+    padding: 64px 0;
+  }
+}
+
+/* Поля по бокам на телефоне 16px вместо 8, логотип по левому краю */
+@media (max-width: 899px) {
+  .pb .wrap,
+  .pb .wrap-narrow,
+  .pb .hd .wrap {
+    width: calc(100% - 32px);
+  }
+
+  .pb .hd-bar {
+    padding-inline: 0 !important;
+  }
+
+  .pb .hd-bar .logo {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .pb .hd-subnav {
+    padding-inline: 16px;
+  }
+
+  /* Ленты листаются до края экрана */
+  .pb .tips-rail,
+  .pb .reviews-wall.occ-rail {
+    margin-inline: -16px !important;
+    padding-inline: 16px !important;
+    scroll-padding-inline: 16px;
+  }
+}
+
+/* wrap обрезал тень у кнопок и ленты, уходящие к краю; ширину страницы держит body { overflow-x: clip } */
+.pb main .wrap {
+  overflow-x: visible;
+}
+
+.pb main .lead {
+  margin-inline: auto;
+}
+
+@media (min-width: 900px) {
+  .pb .memories-hint {
+    display: none;
+  }
+}
+
+/* «Кадр из плёнки»: перфорация, янтарная маркировка на краю, зерно */
+.pb {
+  --film: #15110d;
+  --film-mark: #f2a52b;
+  --film-holes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14'%3E%3Crect x='5' y='1' width='11' height='12' rx='2.6' fill='%23f5f1e8'/%3E%3C/svg%3E");
+}
+
+/* Зерно поверх страницы; диалоги и окно кадрирования остаются чистыми */
+.pb::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: url("/media/grain.webp");
+  opacity: 0.32;
+}
+
+.pb .hero {
+  overflow: hidden;
+}
+
+.pb .hero .hero-video-wrap {
+  position: relative;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+  margin: 0 -16px !important;
+  padding: 34px 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0 !important;
+  background: var(--film) !important;
+  box-shadow: none;
+}
+
+.pb .hero .hero-video-wrap::before,
+.pb .hero .hero-video-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14px;
+  background: var(--film-holes) repeat-x;
+}
+
+.pb .hero .hero-video-wrap::before {
+  top: 16px;
+}
+
+.pb .hero .hero-video-wrap::after {
+  bottom: 16px;
+}
+
+.pb .film-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  font: 700 9px/14px var(--font);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--film-mark);
+}
+
+.pb .film-edge-top {
+  top: 1px;
+}
+
+.pb .film-edge-bottom {
+  bottom: 1px;
+}
+
+.pb .film-frames {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pb .film-frame {
+  position: relative;
+  flex: none;
+  width: 250px;
+  aspect-ratio: 250 / 158;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.pb .film-frame img,
+.pb .film-frame .hero-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: sepia(0.14) saturate(1.08) contrast(1.03);
+}
+
+/* Засветка с края, как у первого кадра на катушке */
+.pb .film-frame-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(60% 120% at 0 20%, rgba(255, 92, 20, 0.55), transparent 70%);
+  mix-blend-mode: screen;
+}
+
+.pb .film-date {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 2;
+  width: auto;
+  height: 15px;
+  fill: none;
+  stroke: #ff8a2a;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(255, 90, 0, 0.9));
+  pointer-events: none;
+}
+
+.pb .hero .hero-video-toggle {
+  right: auto;
+  left: 6px;
+  bottom: 6px;
+  z-index: 3;
+}
+
+.pb .hero .hero-copy h1 {
+  font-size: clamp(34px, 11.2vw, 46px);
+}
+
+.pb .hero .hero-copy h1 small {
+  display: block;
+  margin-top: 8px;
+  font: 500 17px/1.35 var(--font);
+  letter-spacing: 0;
+}
+
+.pb .memories-rail img {
+  filter: sepia(0.16) saturate(1.05);
+}
+
+.pb .steps-strip .step-num {
+  border: 0;
+  border-radius: 5px;
+  background: var(--film) var(--film-holes) center 1px / 9px 5px repeat-x;
+  font-size: 16px;
+  color: var(--film-mark);
+}
+
+.pb .tips-rail img {
+  border: 6px solid var(--film);
+  border-radius: 4px;
+  filter: sepia(0.12);
+}
+
+.pb .final-cta {
+  position: relative;
+  padding-block: 76px;
+  background: var(--film);
+}
+
+.pb .final-cta::before,
+.pb .final-cta::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14px;
+  background: var(--film-holes) repeat-x;
+}
+
+.pb .final-cta::before {
+  top: 20px;
+}
+
+.pb .final-cta::after {
+  bottom: 20px;
+}
+
+@media (min-width: 600px) {
+  .pb .film-frame {
+    width: 46vw;
+  }
+}
+
+@media (min-width: 900px) {
+  .pb .hero {
+    padding-bottom: 0;
+  }
+
+  .pb .hero .hero-grid {
+    display: block;
+  }
+
+  .pb .hero .hero-copy {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    grid-template-rows: auto auto auto;
+    column-gap: 64px;
+    margin-bottom: 28px;
+  }
+
+  .pb .hero .hero-copy h1 {
+    grid-row: 1 / 4;
+    align-self: center;
+    margin: 0;
+    font-size: clamp(60px, 6.4vw, 88px);
+    line-height: 1;
+  }
+
+  .pb .hero .hero-copy h1 small {
+    margin-top: 14px;
+    font-size: 22px;
+  }
+
+  .pb .hero .hero-lead {
+    display: none;
+  }
+
+  .pb .hero .hero-offer {
+    align-self: end;
+    margin-bottom: 12px;
+  }
+
+  .pb .hero .hero-copy .hero-cta-btn {
+    width: 360px;
+    margin-bottom: 12px;
+  }
+
+  .pb .hero .hero-video-wrap {
+    margin: 0 calc(50% - 50vw) !important;
+    padding: 44px 0;
+  }
+
+  .pb .hero .hero-video-wrap::before {
+    top: 22px;
+  }
+
+  .pb .hero .hero-video-wrap::after {
+    bottom: 22px;
+  }
+
+  .pb .film-edge {
+    font-size: 12px;
+  }
+
+  .pb .film-edge-top {
+    top: 4px;
+  }
+
+  .pb .film-edge-bottom {
+    bottom: 4px;
+  }
+
+  .pb .film-frames {
+    gap: 14px;
+  }
+
+  .pb .film-frame {
+    width: max(520px, 38vw);
+    aspect-ratio: 520 / 318;
+  }
+
+  .pb .film-date {
+    right: 24px;
+    bottom: 22px;
+    height: 24px;
+  }
+}
+
+/* При открытии страницы плёнка чуть протягивается, как при перемотке */
+@media (prefers-reduced-motion: no-preference) {
+  .pb .film-frames {
+    animation: pb-film-advance 0.5s var(--ease-out-soft) backwards;
+  }
+
+  @keyframes pb-film-advance {
+    from {
+      transform: translateX(24px);
+    }
+  }
+}
+
+/* Телефон: кнопка заказа видна сразу, даже над плашкой cookie, поэтому плёнка ниже на невысоких экранах */
+@media (max-width: 599px) {
+  .pb .hero {
+    padding-top: 0;
+  }
+
+  .pb .hero-grid {
+    gap: 10px;
+  }
+
+  .pb .hero .hero-video-wrap {
+    padding: 32px 0;
+  }
+
+  .pb .hero .hero-video-wrap::before {
+    top: 15px;
+  }
+
+  .pb .hero .hero-video-wrap::after {
+    bottom: 15px;
+  }
+
+  .pb .film-frame {
+    width: calc(clamp(112px, 19svh, 158px) * 250 / 158);
+  }
+
+  .pb .hero .hero-copy h1 small {
+    margin-top: 4px;
+    font-size: clamp(15px, 4.36vw, 17px);
+  }
+}
+
+/* На планшете переключатель языка уезжал за верх шапки */
+.pb .hd-bar .hd-actions {
+  top: auto;
+  transform: none;
+}
+
+/* Без одиноких слов в последней строке */
+.pb main .lead,
+.pb .final-lead {
+  text-wrap: pretty;
+}
+
+.pb .final-cta .final-note {
+  color: #d8cfc0;
 }

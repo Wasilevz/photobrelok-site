@@ -54,3 +54,15 @@ export default async function getCroppedImg(
     }, "image/jpeg", 0.9);
   });
 }
+
+/** Квадрат по центру кадра — то же, что обрезка по умолчанию, если фото не двигать */
+export async function cropCenterSquare(imageSrc: string): Promise<Blob | null> {
+  const image = await createImage(imageSrc);
+  const size = Math.min(image.naturalWidth, image.naturalHeight);
+  return getCroppedImg(imageSrc, {
+    x: Math.round((image.naturalWidth - size) / 2),
+    y: Math.round((image.naturalHeight - size) / 2),
+    width: size,
+    height: size,
+  });
+}

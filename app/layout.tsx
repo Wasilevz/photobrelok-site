@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Rubik, Caveat } from "next/font/google";
+import { Rubik, Caveat, Lora } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import MetaPixel from "@/components/MetaPixel";
@@ -17,6 +17,14 @@ const rubik = Rubik({
 const caveat = Caveat({
   variable: "--font-caveat",
   subsets: ["cyrillic", "latin"],
+  weight: "700",
+  display: "swap",
+});
+
+// Заголовки: раньше стоял системный Georgia, на Android его нет и подставлялся случайный шрифт
+const lora = Lora({
+  variable: "--font-serif",
+  subsets: ["cyrillic", "latin", "latin-ext"],
   weight: "700",
   display: "swap",
 });
@@ -103,7 +111,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru" className={`${rubik.variable} ${caveat.variable}`}>
+    <html lang="ru" className={`${rubik.variable} ${caveat.variable} ${lora.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: LEGACY_SCRIPT }} />
         <link rel="stylesheet" href="/landing.css" />

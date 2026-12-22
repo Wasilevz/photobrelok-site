@@ -7,5 +7,5 @@ const siteUrl =
     : "https://photobrelok-site.vercel.app");
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["", "/privacy", "/cookies"].map((path) => ({ url: `${siteUrl}${path}` }));
+  return ["", "/ro", "/privacy", "/cookies"].map((path) => ({ url: `${siteUrl}${path}` }));
 }

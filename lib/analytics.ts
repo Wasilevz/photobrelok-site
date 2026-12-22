@@ -5,7 +5,6 @@ export type AnalyticsEvent =
   | "hero_view"
   | "view_hero"
   | "click_cta"
-  | "select_occasion"
   | "add_photo"
   | "quality_warning"
   | "reach_min_photos"
