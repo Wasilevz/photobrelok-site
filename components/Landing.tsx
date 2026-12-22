@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import FilmDateStamp from "@/components/FilmDateStamp";
 import PhotoConstructor from "@/components/PhotoConstructor";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -63,30 +64,51 @@ function HeroLoop({ lang }: { lang: "ru" | "ro" }) {
 
   return (
     <div className="hero-video-wrap">
-      <video
-        ref={videoRef}
-        className="hero-video"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        poster="/media/hero-loop.jpg"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        aria-label={
-          lang === "ru"
-            ? "Видео: из катушки-брелока вытягивают плёнку с фотографиями"
-            : "Video: filmul cu poze iese din caseta-breloc"
-        }
-      >
-        <source src="/media/hero-loop.mp4" type="video/mp4" />
-      </video>
-      <button type="button" className="hero-video-toggle" onClick={togglePlay} aria-label={label}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5v14l11-7z" />}
-        </svg>
-      </button>
+      <div className="film-edge film-edge-top" aria-hidden="true">
+        {["11", "PHOTOBRELOK 200", "12", "12A", "PHOTOBRELOK 200", "13"].map((mark, i) => (
+          <span key={i}>{mark}</span>
+        ))}
+      </div>
+      <div className="film-frames">
+        <div className="film-frame" aria-hidden="true">
+          <Image src="/images/gallery-5.jpg" alt="" fill sizes="(max-width: 599px) 250px, (max-width: 899px) 46vw, 36vw" />
+        </div>
+        <div className="film-frame film-frame-main">
+          <video
+            ref={videoRef}
+            className="hero-video"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster="/media/hero-loop.jpg"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            aria-label={
+              lang === "ru"
+                ? "Видео: из катушки-брелока вытягивают плёнку с фотографиями"
+                : "Video: filmul cu poze iese din caseta-breloc"
+            }
+          >
+            <source src="/media/hero-loop.mp4" type="video/mp4" />
+          </video>
+          <button type="button" className="hero-video-toggle" onClick={togglePlay} aria-label={label}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5v14l11-7z" />}
+            </svg>
+          </button>
+          <FilmDateStamp />
+        </div>
+        <div className="film-frame" aria-hidden="true">
+          <Image src="/images/gallery-4.jpg" alt="" fill sizes="(max-width: 599px) 250px, (max-width: 899px) 46vw, 36vw" />
+        </div>
+      </div>
+      <div className="film-edge film-edge-bottom" aria-hidden="true">
+        {["11A", "12", "12A", "13"].map((mark) => (
+          <span key={mark}>▸ {mark}</span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -372,7 +394,10 @@ export default function Landing() {
         <section className="hero">
           <div className="wrap hero-grid">
             <div className="hero-copy">
-              <h1>{t.heroTitle}</h1>
+              <h1>
+                {t.heroTitle}{" "}
+                <small>{t.heroSubtitle}</small>
+              </h1>
               <p className="hero-offer">
                 <strong>{t.heroPrice}</strong>
                 <span>{t.heroOffer}</span>

@@ -126,7 +126,7 @@ export default function CookieBanner() {
           </div>
         )}
 
-        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:mt-3 sm:flex sm:flex-row sm:items-center">
+        <div className="mt-2.5 grid grid-cols-[2fr_3fr] gap-2 sm:mt-3 sm:flex sm:flex-row sm:items-center">
           <button
             type="button"
             onClick={acceptAll}
@@ -137,7 +137,7 @@ export default function CookieBanner() {
           <button
             type="button"
             onClick={acceptNecessary}
-            className="min-h-[44px] w-full rounded-xl border border-[#D9D0BF] bg-white px-3 sm:px-5 py-2.5 text-[#191715] text-sm font-semibold hover:bg-[#F5F1E8] transition-colors sm:w-auto"
+            className="min-h-[44px] w-full rounded-xl border border-[#D9D0BF] bg-white px-2 sm:px-5 py-2.5 text-[#191715] text-[13px] leading-tight sm:text-sm font-semibold hover:bg-[#F5F1E8] transition-colors sm:w-auto"
           >
             {c.necessaryOnly}
           </button>
