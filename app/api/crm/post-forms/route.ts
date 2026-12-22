@@ -5,7 +5,7 @@ import { CODE_RE, bad, crash, ok, readJson, requireUser } from "@/lib/crm/api";
 export const dynamic = "force-dynamic";
 
 /**
- * Ссылка на PDF для печати на готовые бланки (10 минут).
+ * Ссылка на страницу печати готовых бланков (10 минут): /crm/print сама загружает PDF и открывает окно печати.
  * Тело: { codes, kind: "ramburs" | "tfp3", test?: true } — test без заказов печатает образец.
  */
 export async function POST(req: Request) {
@@ -21,9 +21,7 @@ export async function POST(req: Request) {
   try {
     if (!test && !(await getSender())) return bad("Сначала заполните данные отправителя", 409);
     const query = signFormsLink({ codes, kind, test }, process.env.TELEGRAM_BOT_TOKEN ?? "", Math.floor(Date.now() / 1000));
-    const what = kind === "tfp3" ? "TFP-3" : "Otpravlenie";
-    const fileName = test ? `Proba_${what}.pdf` : codes.length === 1 ? `${what}_${codes[0]}.pdf` : `${what}_${codes.length}.pdf`;
-    return ok({ url: `${new URL(req.url).origin}/api/crm/post-forms/file?${query}`, fileName });
+    return ok({ url: `${new URL(req.url).origin}/crm/print?${query}` });
   } catch (error) {
     return crash("post forms link", error);
   }

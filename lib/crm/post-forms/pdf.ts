@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, type PDFFont, type PDFPage, rgb } from "pdf-lib";
+import { PDFDocument, type PDFFont, type PDFPage, PrintScaling, rgb } from "pdf-lib";
 import type { BlankKind, BlankPrint, FormData, Sender } from "./data.ts";
 import { type Field, RAMBURS, TFP3 } from "./layout.ts";
 
@@ -95,6 +95,8 @@ export async function buildBlankPdf(
   ]);
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
+  // Окно печати сразу предлагает 100 %, а не «по размеру страницы»: иначе текст уйдёт из полей бланка.
+  doc.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
   const font = await doc.embedFont(fontBytes, { subset: true });
   const W = print.w * MM;
   const H = print.h * MM;

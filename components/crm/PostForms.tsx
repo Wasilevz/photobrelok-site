@@ -3,7 +3,7 @@
 // Печать на готовые бланки Poșta Moldovei: кнопки печати, отправитель, размеры бланков и сдвиг принтера.
 import { useEffect, useState } from "react";
 import { type BlankKind, type BlankPrint, DEFAULT_PRINT, type ParcelType, type PrintSettings, type Sender } from "@/lib/crm/post-forms/data";
-import { ApiError, api, saveFile } from "./useCrmApi";
+import { ApiError, api, openInBrowser } from "./useCrmApi";
 
 const input = "min-h-[44px] w-full rounded-lg border border-[#D9D0BF] bg-white px-3 text-base";
 const EMPTY: Sender = { name: "", street: "", locality: "", phone: "", payout: "address", idnp: "", iban: "", parcelType: "pachet", declareValue: true };
@@ -15,11 +15,11 @@ const TYPES: { id: ParcelType; label: string }[] = [
 const KIND_LABEL: Record<BlankKind, string> = { ramburs: "Бланк отправления", tfp3: "TFP-3 (перевод денег)" };
 
 async function printForms(codes: string[], kind: BlankKind, test = false): Promise<void> {
-  const { url, fileName } = await api<{ url: string; fileName: string }>("/api/crm/post-forms", {
+  const { url } = await api<{ url: string }>("/api/crm/post-forms", {
     method: "POST",
     body: JSON.stringify({ codes, kind, test }),
   });
-  saveFile(url, fileName);
+  openInBrowser(url); // страница печати: сама откроет окно печати, файл не скачивается
 }
 
 type Draft = Record<BlankKind, Record<keyof BlankPrint, string>>;
@@ -171,6 +171,7 @@ export function PostSettings({ onClose, onSaved, notify }: { onClose: () => void
               <summary className="cursor-pointer font-semibold">Как настроить один раз</summary>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-[#3D3832]">
                 <li>Измерьте линейкой бланк (ширина × высота) и впишите выше.</li>
+                <li>В настройках принтера создайте свой размер бумаги («Определяется пользователем») с этими же числами и выбирайте его в окне печати. С листом A4 текст встанет не туда.</li>
                 <li>«Пробная печать» → печатайте на обычный лист, вставив его в принтер так же, как будете вставлять бланк. В настройках печати: «Фактический размер / 100%», не «По размеру страницы».</li>
                 <li>Положите пробный лист на настоящий бланк, совместите края и посмотрите на просвет: текст должен стоять в полях.</li>
                 <li>Уехал вправо на 2 мм — впишите сдвиг вправо −2; ниже на 1 мм — сдвиг вниз −1. Повторите пробу.</li>
