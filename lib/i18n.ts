@@ -37,6 +37,8 @@ export interface Dict {
     skip: string;
     cancel: string;
     crop: string;
+    hint: string;
+    acceptAll: (n: number) => string;
   };
   orderModal: {
     title: string;
@@ -188,9 +190,11 @@ export const translations: Record<Locale, Dict> = {
       zoomLow: "Отдалить",
       zoomHigh: "Приблизить",
       zoomLabel: "Масштаб фото",
-      skip: "Не добавлять это фото",
+      skip: "Пропустить фото",
       cancel: "Отмена",
-      crop: "Обрезать",
+      crop: "Готово",
+      hint: "Кадр квадратный: сдвиньте фото пальцем, если нужно",
+      acceptAll: (n: number) => `Добавить все сразу (${n}), по центру`,
     },
     orderModal: {
       title: "Куда прислать бесплатный макет?",
@@ -319,7 +323,7 @@ export const translations: Record<Locale, Dict> = {
       title: "Breloc din casetă Kodak cu pozele tale",
       subtitle:
         "Încarcă de la 6 la 10 poze preferate — le imprimăm pe film și facem un breloc unic",
-      priceLine: (price: number) => `${price} lei · Plată la livrare`,
+      priceLine: (price: number) => `${price} lei · Plată la primire`,
       slotHint: "+ poză",
       helperEmpty: "Apasă pe cadru → alege de la 6 la 10 poze",
       helperMore: (n: number) => `Încă ${n} poze până la comandă (minim 6)`,
@@ -347,9 +351,11 @@ export const translations: Record<Locale, Dict> = {
       zoomLow: "Mai departe",
       zoomHigh: "Mai aproape",
       zoomLabel: "Mărirea pozei",
-      skip: "Nu adăuga poza",
+      skip: "Sari peste poză",
       cancel: "Anulează",
-      crop: "Decupează",
+      crop: "Gata",
+      hint: "Cadrul e pătrat: mută poza cu degetul dacă e nevoie",
+      acceptAll: (n: number) => `Adaugă-le pe toate (${n}), centrate`,
     },
     orderModal: {
       title: "Unde îți trimitem macheta gratuită?",
@@ -463,7 +469,7 @@ export const translations: Record<Locale, Dict> = {
       neutralExpired:
         "Oferta pentru al doilea breloc nu mai e activă, dar cererea ta e deja în lucru.",
       neutralDeclined: "Cererea ta e deja în lucru — managerul îți trimite macheta.",
-      paymentTitle: "Plată la livrare",
+      paymentTitle: "Plată la primire",
       paymentSub: "Fără avans",
       backToSite: "← Înapoi la site",
     },

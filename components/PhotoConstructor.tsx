@@ -13,6 +13,7 @@ import { metaEventId, track } from "@/lib/analytics";
 import { readSource } from "@/lib/source";
 import { readConstructorV2 } from "@/lib/flags";
 import { saveDraft, loadDraft, clearDraft } from "@/lib/draft";
+import { cropCenterSquare } from "@/utils/cropImage";
 import heicToJpeg, { isHeicFile } from "@/utils/heicToJpeg";
 
 const MAX_SLOTS = 10;
@@ -328,6 +329,40 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
     if (rest.length === 0) setTotalInBatch(0);
   };
 
+  /** Принять всю пачку сразу: текущий кадр — как выставлен, остальные — квадрат по центру.
+      Кадр, который не удалось прочитать, остаётся в очереди: человек увидит его и сможет пропустить. */
+  const handleCropAll = async (currentUrl: string) => {
+    const [current, ...others] = cropQueue;
+    if (!current) return;
+    const done = [{ ...current, cropped: currentUrl }];
+    const failed: typeof others = [];
+    for (const item of others) {
+      try {
+        const blob = await cropCenterSquare(item.url);
+        if (!blob) throw new Error("empty crop");
+        done.push({ ...item, cropped: URL.createObjectURL(blob) });
+      } catch {
+        failed.push(item);
+      }
+    }
+    done.forEach((item) => revokeOldUrl(item.url));
+    setSlots((prev) => {
+      const next = [...prev];
+      for (const item of done) {
+        revokeOldUrl(next[item.slotIndex]);
+        next[item.slotIndex] = item.cropped;
+      }
+      return next;
+    });
+    setSlotHashes((prev) => {
+      const next = [...prev];
+      for (const item of done) next[item.slotIndex] = item.hash;
+      return next;
+    });
+    setCropQueue(failed);
+    setTotalInBatch(failed.length);
+  };
+
   /** Отменить всю оставшуюся пачку */
   const handleCropCancel = () => {
     const current = cropQueue[0];
@@ -637,7 +672,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
   };
 
   return (
-    <div id="constructor" className="bg-[#F5F1E8] text-[#191715] py-10 font-sans selection:bg-white/40">
+    <div id="constructor" className="bg-[#F5F1E8] text-[#191715] pt-2 pb-8 font-sans selection:bg-white/40">
       
       <input
         type="file"
@@ -667,7 +702,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
           <span>{lang === "ru" ? "Обработка выбранных фото..." : "Se procesează pozele selectate..."}</span>
         </div>
       )}
-      <div className="relative w-full max-w-none w-full mx-auto mt-10 sm:mt-10 px-2 sm:px-4 pt-2">
+      <div className="relative w-full max-w-none w-full mx-auto px-2 sm:px-4 pt-2">
         {/* Stage: film track + canister as one object */}
         <div className="relative pb-stage">
           <div
@@ -994,7 +1029,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
         )}
       </div>
 
-      <div className="max-w-xs sm:max-w-md mx-auto mt-12 px-4">
+      <div className="max-w-xs sm:max-w-md mx-auto mt-6 px-4">
         {(() => {
           const count = slots.filter(Boolean).length;
           const pct = Math.min(100, (count / 6) * 100);
@@ -1057,8 +1092,8 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
               {count === 0 && !compact && (
                 <p className="text-center text-[12px] text-gray-600 mt-2" aria-live="polite">
                   {lang === "ru"
-                    ? "Загрузите от 6 до 10 фото через конструктор — макет подготовим бесплатно"
-                    : "Încarcă de la 6 la 10 poze prin constructor — pregătim macheta gratuit"}
+                    ? "Можно выбрать все фото сразу"
+                    : "Poți alege toate pozele deodată"}
                 </p>
               )}
               {count > 0 && count < 6 && (
@@ -1072,7 +1107,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
                 <p className="text-center text-[12px] text-gray-600 mt-2">
                   {lang === "ru"
                     ? "Макет бесплатно. Платите при получении."
-                    : "Machetă gratuită. Plătești la livrare."}
+                    : "Machetă gratuită. Plătești la primire."}
                 </p>
               )}
             </>
@@ -1089,6 +1124,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
                 key={imageToCrop}
                 imageSrc={imageToCrop}
                 onCropDone={handleCropDone}
+                onCropAll={handleCropAll}
                 onSkip={handleCropSkip}
                 onCancel={handleCropCancel}
                 currentIndex={totalInBatch - cropQueue.length + 1}
