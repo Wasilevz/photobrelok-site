@@ -41,7 +41,8 @@ test("urgent closes at 18:00, server grace until 18:30", () => {
 });
 test("validateWanted", () => {
   const now = at("2026-11-15T10:00:00Z");
-  assert.equal(validateWanted({ method: "pickup", wantedDate: "2026-11-15", urgent: true, now }), null);
+  assert.equal(validateWanted({ method: "pickup", wantedDate: "2026-11-16", urgent: true, now }), null);
+  assert.equal(validateWanted({ method: "pickup", wantedDate: "2026-11-15", urgent: true, now }), "urgent_date"); // в тот же день не делаем
   assert.equal(validateWanted({ method: "pickup", wantedDate: "2026-11-15", urgent: false, now }), "too_early");
   assert.equal(validateWanted({ method: "posta", wantedDate: "2026-11-15", urgent: true, now }), "urgent_post");
   assert.equal(validateWanted({ method: "posta", wantedDate: "2026-11-19", urgent: false, now }), "too_early");
@@ -49,7 +50,7 @@ test("validateWanted", () => {
   assert.equal(validateWanted({ method: "pickup", wantedDate: "2026-11-17", urgent: true, now }), "urgent_date");
   assert.equal(validateWanted({ method: "pickup", wantedDate: "2027-03-01", urgent: false, now }), "too_far");
   assert.equal(validateWanted({ method: "pickup", wantedDate: "16.11", urgent: false, now }), "format");
-  assert.equal(validateWanted({ method: "taxi", wantedDate: "2026-11-15", urgent: true, now: at("2026-11-15T16:40:00Z"), graceMinutes: 30 }), "urgent_late");
+  assert.equal(validateWanted({ method: "taxi", wantedDate: "2026-11-16", urgent: true, now: at("2026-11-15T16:40:00Z"), graceMinutes: 30 }), "urgent_late");
 });
 test("parseManagerDate picks nearest future year", () => {
   const now = at("2026-12-28T10:00:00Z");

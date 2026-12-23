@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
-import { addDays, earliestDate, formatDay, latestDate, chisinauToday, urgentOpen } from "@/lib/delivery-dates";
+import { addDays, earliestDate, formatDay, latestDate, urgentDate, urgentOpen } from "@/lib/delivery-dates";
 
 export type WantedValue = { date: string; urgent: boolean };
 
@@ -19,7 +19,7 @@ const pillClass =
 
 /**
  * «Когда нужен брелок?» — кнопками, календарь только по «Другая дата».
- * Варианты зависят от способа: самовывоз — с послезавтра (и «сегодня срочно» до 18:00),
+ * Варианты зависят от способа: самовывоз — с послезавтра (и срочно — на завтра, если заказать до 18:00),
  * почта — с ближайшей реальной даты получения. Правила — lib/delivery-dates.ts (их же проверяет сервер).
  */
 export default function WantedDatePicker({ id, method, value, onChange, error }: Props) {
@@ -33,7 +33,7 @@ export default function WantedDatePicker({ id, method, value, onChange, error }:
   const first = earliestDate(method, now);
   const quick = [first, addDays(first, 1)];
   const showUrgent = !isPost && urgentOpen(now);
-  const today = chisinauToday(now);
+  const urgentDay = urgentDate(now);
 
   const selected = value?.urgent ? "urgent" : value && quick.includes(value.date) && !otherOpen ? value.date : value || otherOpen ? "other" : "";
 
@@ -86,11 +86,11 @@ export default function WantedDatePicker({ id, method, value, onChange, error }:
               checked={selected === "urgent"}
               onChange={() => {
                 setOtherOpen(false);
-                onChange({ date: today, urgent: true });
+                onChange({ date: urgentDay, urgent: true });
               }}
             />
             <span className="font-semibold text-[#191715]">{w.urgent}</span>
-            <span className="text-xs text-[#5C564E]">{w.urgentHint}</span>
+            <span className="text-xs text-[#5C564E]">{w.urgentHint(formatDay(urgentDay, lang))}</span>
           </label>
         )}
       </div>

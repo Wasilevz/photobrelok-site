@@ -187,11 +187,14 @@ export async function POST(request: Request) {
         format: ["Выберите дату получения", "Alege data primirii"],
         too_far: ["Выберите дату получения", "Alege data primirii"],
         too_early: ["Эта дата уже недоступна — выберите другую", "Această dată nu mai este disponibilă — alege alta"],
-        urgent_post: ["Срочно — только самовывоз или такси на сегодня", "Urgent — doar ridicare sau taxi pentru azi"],
-        urgent_date: ["Срочно — только самовывоз или такси на сегодня", "Urgent — doar ridicare sau taxi pentru azi"],
+        urgent_post: ["Срочно — только самовывоз или такси", "Urgent — doar ridicare sau taxi"],
+        urgent_date: [
+          "Срочный заказ готов в течение 24 часов. Обновите страницу и выберите срок ещё раз",
+          "Comanda urgentă e gata în 24 de ore. Reîncarcă pagina și alege termenul din nou",
+        ],
         urgent_late: [
-          "Срочные заказы на сегодня принимаем до 18:00. Выберите завтра",
-          "Comenzile urgente pentru azi le primim până la 18:00. Alege mâine",
+          "Срочные заказы принимаем до 18:00. Выберите другую дату",
+          "Comenzile urgente le primim până la 18:00. Alege altă dată",
         ],
         taxi_not_urgent: ["Такси — только для срочных заказов", "Taxiul — doar pentru comenzi urgente"],
       };

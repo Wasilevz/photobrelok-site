@@ -74,8 +74,8 @@ export const landingCopy = {
     memoriesLead: "Плёнку берегли, кадры считали, а снимки смотрели всей семьёй. Здесь так же: 6–10 главных фото, которые вытягиваете из катушки и показываете.",
     tipsTitle: "Какие кадры взять?",
     tipsLead: "Кадр на плёнке маленький, поэтому лучше всего смотрятся крупные лица и простой фон.",
-    urgentTitle: "Нужно сегодня?",
-    urgentText: "Срочный заказ — плюс 100 лей: оформите до 18:00, заберите сами или вызовите такси по Кишинёву. Успеваем ли, подтвердим в чате.",
+    urgentTitle: "Нужно на завтра?",
+    urgentText: "Срочный заказ — плюс 100 лей, готово в течение 24 часов: оформите до 18:00, потом заберите сами или вызовите такси по Кишинёву. Успеваем ли, подтвердим в чате.",
     factsText: "Ваши фото используем только для этого заказа. Плёнка выдерживает не менее 1000 сворачиваний.",
     chatTitle: "Остались вопросы? Напишите нам",
     footerAddress: "ул. Alexander Bernardazzi, 64, Кишинёв",
@@ -153,8 +153,8 @@ export const landingCopy = {
     memoriesLead: "Filmul se economisea, cadrele se numărau, iar pozele se priveau cu toată familia. Aici e la fel: 6–10 poze importante, pe care le tragi din casetă și le arăți.",
     tipsTitle: "Ce cadre să alegi?",
     tipsLead: "Cadrul de pe film e mic, așa că cel mai bine arată fețele apropiate și fundalul simplu.",
-    urgentTitle: "Ai nevoie azi?",
-    urgentText: "Comanda urgentă costă 100 lei în plus: comandă până la 18:00, apoi îl ridici tu sau chemi un taxi prin Chișinău. Confirmăm în chat dacă reușim.",
+    urgentTitle: "Ai nevoie mâine?",
+    urgentText: "Comanda urgentă costă 100 lei în plus și e gata în 24 de ore: comandă până la 18:00, apoi îl ridici tu sau chemi un taxi prin Chișinău. Confirmăm în chat dacă reușim.",
     factsText: "Folosim pozele tale doar pentru această comandă. Filmul rezistă la cel puțin 1000 de rulări.",
     chatTitle: "Ai întrebări? Scrie-ne",
     footerAddress: "str. Alexander Bernardazzi 64, Chișinău",
@@ -200,8 +200,8 @@ export const faqCopy = {
       a: "Аккуратно достаньте плёнку из катушки за край, посмотрите кадры и намотайте обратно.",
     },
     {
-      q: "Можно ли получить брелок сегодня?",
-      a: "Да, в Кишинёве: срочный заказ стоит на 100 лей дороже. Оформите его до 18:00 и заберите сами или вызовите такси. Успеваем ли, подтвердим в чате.",
+      q: "Можно ли получить брелок завтра?",
+      a: "Да, в Кишинёве: срочный заказ готов в течение 24 часов и стоит на 100 лей дороже. Оформите его до 18:00, а потом заберите сами или вызовите такси. Успеваем ли, подтвердим в чате.",
     },
   ],
   ro: [
@@ -242,8 +242,8 @@ export const faqCopy = {
       a: "Scoate filmul cu grijă din casetă, privește cadrele și rulează-l la loc.",
     },
     {
-      q: "Pot primi brelocul chiar azi?",
-      a: "Da, în Chișinău: comanda urgentă costă cu 100 lei mai mult. Comandă până la 18:00 și ridică-l personal sau cheamă un taxi. Confirmăm în chat dacă reușim.",
+      q: "Pot primi brelocul mâine?",
+      a: "Da, în Chișinău: comanda urgentă e gata în 24 de ore și costă cu 100 lei mai mult. Comandă până la 18:00, apoi ridică-l personal sau cheamă un taxi. Confirmăm în chat dacă reușim.",
     },
   ],
 } as const;

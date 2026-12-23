@@ -2,7 +2,7 @@
 // Подпись — единственное хранилище заказа (базы нет), поэтому всё, что здесь не трогается
 // (второй брелок, язык, источник, заметки, история), обязано остаться на месте.
 
-import { chisinauToday, formatDay, isPostMethod, parseManagerDate } from "./delivery-dates.ts";
+import { formatDay, isPostMethod, parseManagerDate, urgentDate } from "./delivery-dates.ts";
 
 export type DeliveryMethod = "pickup" | "posta" | "novapost" | "taxi" | "later";
 
@@ -307,7 +307,7 @@ export function applyTemplate(text: string, current: OrderFields, now: Date): Te
   if (next.method !== "taxi") next.address = undefined;
 
   if (next.urgent && isPostMethod(next.method)) return fail("Срочно — только самовывоз или такси");
-  if (next.urgent && !next.wantedDate) next.wantedDate = chisinauToday(now);
+  if (next.urgent && !next.wantedDate) next.wantedDate = urgentDate(now);
   if (next.method === "posta" && (!next.postalCode || !next.city || !next.district)) {
     return fail("Для почты нужны: индекс, город, район");
   }
@@ -354,7 +354,7 @@ export function setFieldLines(caption: string, f: OrderFields, shipByDay?: strin
   lines.splice(tailIdx === -1 ? lines.length : tailIdx, 0, ...bottom);
 
   if (f.urgent) {
-    lines.splice(headerEnd, 0, `${URGENT_LINE} +100 лей · на сегодня${f.wantedDate ? ` ${ddmm(f.wantedDate)}` : ""}`);
+    lines.splice(headerEnd, 0, `${URGENT_LINE} +100 лей · за 24 часа${f.wantedDate ? `, к ${ddmm(f.wantedDate)}` : ""}`);
   }
   return lines.join("\n");
 }

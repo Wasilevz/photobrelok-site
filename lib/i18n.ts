@@ -92,7 +92,7 @@ export interface Dict {
       otherDate: string;
       otherDateLabel: string;
       urgent: string;
-      urgentHint: string;
+      urgentHint: (day: string) => string;
       howTitle: string;
       howSelf: string;
       howTaxi: string;
@@ -248,8 +248,8 @@ export const translations: Record<Locale, Dict> = {
         dayAfter: "Послезавтра",
         otherDate: "Другая дата 📅",
         otherDateLabel: "Выберите дату",
-        urgent: "⚡ Сегодня — срочно, +100 лей",
-        urgentHint: "Подтвердим в чате, успеваем ли",
+        urgent: "⚡ Срочно — готово в течение 24 часов, +100 лей",
+        urgentHint: (day) => `Нужен на завтра, ${day}? Подтвердим в чате, успеваем ли`,
         howTitle: "Как получите?",
         howSelf: "Заберу сам — Bernardazzi 64",
         howTaxi: "Такси по Кишинёву — оплачиваете водителю",
@@ -409,8 +409,8 @@ export const translations: Record<Locale, Dict> = {
         dayAfter: "Poimâine",
         otherDate: "Altă dată 📅",
         otherDateLabel: "Alege data",
-        urgent: "⚡ Azi — urgent, +100 lei",
-        urgentHint: "Confirmăm în chat dacă reușim",
+        urgent: "⚡ Urgent — gata în 24 de ore, +100 lei",
+        urgentHint: (day) => `Ai nevoie mâine, ${day}? Confirmăm în chat dacă reușim`,
         howTitle: "Cum primești?",
         howSelf: "Ridic eu — Bernardazzi 64",
         howTaxi: "Taxi prin Chișinău — plătești șoferului",

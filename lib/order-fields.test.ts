@@ -55,10 +55,10 @@ test("method switch requires its fields", () => {
   assert.equal((applyTemplate("Способ: ракета", f, now) as { ok: boolean }).ok, false);
   assert.equal((applyTemplate("Способ: почта\nИндекс: 2001\nГород: Кишинёв\nРайон: Кишинёв\nСрочно: да", f, now) as { error: string }).error, "Срочно — только самовывоз или такси");
 });
-test("urgent yes without date means today; date parsing", () => {
+test("urgent yes without date means tomorrow (24 hours); date parsing", () => {
   const r = applyTemplate("Срочно: да", fieldsFromCaption(UPSELL, now), now);
   assert.ok(r.ok);
-  assert.equal(r.fields.wantedDate, "2026-11-15");
+  assert.equal(r.fields.wantedDate, "2026-11-16");
   const d = applyTemplate("Нужен к: 21.11", fieldsFromCaption(UPSELL, now), now);
   assert.ok(d.ok);
   assert.equal(d.fields.wantedDate, "2026-11-21");
@@ -76,9 +76,9 @@ test("setFieldLines keeps upsell block, language, source, notes", () => {
   assert.ok(out.indexOf("🚚") < out.indexOf("📝"));
 });
 test("urgent and post lines", () => {
-  const f = { ...fieldsFromCaption(UPSELL, now), urgent: true, wantedDate: "2026-11-15" };
+  const f = { ...fieldsFromCaption(UPSELL, now), urgent: true, wantedDate: "2026-11-16" };
   const u = setFieldLines(UPSELL, f).split("\n");
-  assert.equal(u[6], "⚡ СРОЧНО +100 лей · на сегодня 15.11");
+  assert.equal(u[6], "⚡ СРОЧНО +100 лей · за 24 часа, к 16.11");
   const p = { ...fieldsFromCaption(OLD_POST, now), wantedDate: "2026-11-21" };
   const out = setFieldLines(OLD_POST, p, "2026-11-19");
   assert.ok(out.includes("📅 Нужен к: сб 21.11 · отправить до: чт 19.11"));
