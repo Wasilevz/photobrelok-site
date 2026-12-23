@@ -6,7 +6,8 @@
 export type DateMethod = "pickup" | "taxi" | "posta" | "novapost" | "later";
 
 const TZ = "Europe/Chisinau";
-const URGENT_CLOSE_MINUTES = 18 * 60; // срочно «на сегодня» — до 18:00
+const URGENT_CLOSE_MINUTES = 18 * 60; // срочные заказы принимаем до 18:00
+const URGENT_DAYS = 1; // срочно — готово в течение 24 часов, то есть на завтра (решение владельца)
 const MAX_DAYS_AHEAD = 90;
 const PICKUP_DAYS = 2; // самовывоз: заказ 17.11 — получить не раньше 19.11 (решение владельца)
 const POST_WORKDAYS = 2; // изготовить и отправить
@@ -94,7 +95,12 @@ export function latestDate(now: Date): string {
   return addDays(chisinauToday(now), MAX_DAYS_AHEAD);
 }
 
-/** Можно ли ещё заказать срочно на сегодня. graceMinutes — запас для сервера. */
+/** Дата срочного заказа, если он сделан сейчас. */
+export function urgentDate(now: Date): string {
+  return addDays(chisinauToday(now), URGENT_DAYS);
+}
+
+/** Можно ли ещё заказать срочно (готово в течение 24 часов). graceMinutes — запас для сервера. */
 export function urgentOpen(now: Date, graceMinutes = 0): boolean {
   return chisinauMinutes(now) < URGENT_CLOSE_MINUTES + graceMinutes;
 }
@@ -109,10 +115,9 @@ export function validateWanted(o: {
   graceMinutes?: number;
 }): WantedProblem | null {
   if (!isDay(o.wantedDate)) return "format";
-  const today = chisinauToday(o.now);
   if (o.urgent) {
     if (isPostMethod(o.method)) return "urgent_post";
-    if (o.wantedDate !== today) return "urgent_date";
+    if (o.wantedDate !== urgentDate(o.now)) return "urgent_date";
     if (!urgentOpen(o.now, o.graceMinutes ?? 0)) return "urgent_late";
     return null;
   }

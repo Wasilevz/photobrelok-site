@@ -479,8 +479,8 @@ export default function LandingV2() {
                 </p>
                 <p className="v2-pay">
                   {lang === "ru"
-                    ? "Изготовление 1–2 рабочих дня. Срочно — в день заказа, если договориться заранее."
-                    : "Producție 1–2 zile lucrătoare. Urgent — în ziua comenzii, dacă ne înțelegem din timp."}
+                    ? "Изготовление 1–2 рабочих дня. Срочно — в течение 24 часов, +100 лей."
+                    : "Producție 1–2 zile lucrătoare. Urgent — în 24 de ore, +100 lei."}
                 </p>
               </div>
 
