@@ -170,6 +170,10 @@ export async function POST(request: Request) {
       if (typeof deliveryData.novaPostBranch !== "string" || !deliveryData.novaPostBranch.trim()) {
         return NextResponse.json({ error: t("Укажите номер отделения Nova Poshta", "Indică numărul filialei Nova Poshta") }, { status: 400 });
       }
+      // Без поля города форма бывает только у вкладки, открытой до обновления сайта, — отсюда просьба обновить страницу.
+      if (typeof deliveryData.city !== "string" || !cleanText(deliveryData.city, 80)) {
+        return NextResponse.json({ error: t("Укажите город отделения Nova Poshta. Если поля «Город» нет — обновите страницу", "Indică orașul filialei Nova Poshta. Dacă nu vezi câmpul „Oraș” — reîncarcă pagina") }, { status: 400 });
+      }
     } else if (method === "taxi") {
       if (typeof deliveryData.address !== "string" || !deliveryData.address.trim()) {
         return NextResponse.json({ error: t("Укажите адрес для доставки такси", "Indică adresa pentru livrarea cu taxiul") }, { status: 400 });

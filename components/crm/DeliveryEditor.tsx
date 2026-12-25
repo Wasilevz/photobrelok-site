@@ -33,7 +33,7 @@ export default function DeliveryEditor({
     setSaving(true);
     const patch: OrderPatch = { method };
     if (method === "posta") Object.assign(patch, { postalCode, city, district, street });
-    if (method === "novapost") patch.branch = branch;
+    if (method === "novapost") Object.assign(patch, { city, branch });
     if (method === "taxi") patch.address = address;
     if (method !== "pickup" && method !== "taxi" && order.urgent) patch.urgent = false;
     const done = await onSave(patch);
@@ -80,10 +80,16 @@ export default function DeliveryEditor({
         </div>
       )}
       {method === "novapost" && (
-        <label className="text-xs text-[#5C564E]">
-          Номер отделения
-          <input className={input} inputMode="numeric" value={branch} onChange={(e) => setBranch(e.target.value)} autoComplete="off" />
-        </label>
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
+          <label className="text-xs text-[#5C564E]">
+            Город / село
+            <input className={input} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} autoComplete="off" />
+          </label>
+          <label className="text-xs text-[#5C564E]">
+            Отделение №
+            <input className={input} inputMode="numeric" value={branch} onChange={(e) => setBranch(e.target.value)} autoComplete="off" />
+          </label>
+        </div>
       )}
       {method === "taxi" && (
         <label className="text-xs text-[#5C564E]">

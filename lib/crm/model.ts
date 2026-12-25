@@ -246,7 +246,8 @@ export function applyPatch(current: CrmOrder, patch: OrderPatch, now: Date): Pat
 
   // Поля других способов не храним: при смене способа они бы «всплывали» снова.
   if ("method" in patch) {
-    if (next.method !== "posta") next.postalCode = next.city = next.district = next.street = null;
+    if (next.method !== "posta") next.postalCode = next.district = next.street = null;
+    if (!isPostMethod(next.method)) next.city = null;
     if (next.method !== "novapost") next.branch = null;
     if (next.method !== "taxi") next.address = null;
     if (!isPostMethod(next.method)) next.track = null;
@@ -261,6 +262,10 @@ export function applyPatch(current: CrmOrder, patch: OrderPatch, now: Date): Pat
       return fail("Для почты нужны: индекс, город, район");
     }
     if (next.method === "novapost" && !next.branch) return fail("Для Nova Poshta нужен номер отделения");
+    // Дату и срочность старого заказа без города менять можно: город нужен, когда правят саму доставку.
+    if (next.method === "novapost" && !next.city && ("method" in patch || "city" in patch || "branch" in patch)) {
+      return fail("Для Nova Poshta нужен город");
+    }
     if (next.method === "taxi" && !next.address) return fail("Для такси нужен адрес");
   }
 

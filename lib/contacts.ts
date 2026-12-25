@@ -50,7 +50,7 @@ export function formatDelivery(delivery: {
     return `Poșta Moldovei (30 лей): ${parts.join(", ")}`;
   }
   if (delivery.method === "novapost") {
-    return `Nova Poshta (60 лей), отделение №${delivery.novaPostBranch}`;
+    return `Nova Poshta (60 лей), ${delivery.city}, отделение №${delivery.novaPostBranch}`;
   }
   if (delivery.method === "later") {
     return "Способ получения — уточнит после макета";

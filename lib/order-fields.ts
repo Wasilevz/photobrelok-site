@@ -37,7 +37,9 @@ export function buildDeliveryText(method: DeliveryMethod, d: DeliveryDetails = {
       // Порядок адреса: улица, район, индекс, город; способ получения идёт последним (см. replaceDelivery)
       return `${d.street ? `🏠 Улица: ${d.street}\n` : ""}🏘 Район: ${d.district}\n📮 Индекс: ${d.postalCode}\n🏙 Город: ${d.city}\n🚚 Способ получения: Poșta Moldovei — 30 лей`;
     case "novapost":
-      return `🚚 Способ получения: Nova Poshta — 60 лей\n📦 Отделение №${d.branch}`;
+      // Номера отделений в разных городах повторяются: город стоит рядом с номером (📍, а не 🏙 — та строка уходит под имя).
+      // У старых заказов города нет — строку не пишем.
+      return `🚚 Способ получения: Nova Poshta — 60 лей\n${d.city ? `📍 Город: ${d.city}\n` : ""}📦 Отделение №${d.branch}`;
     case "taxi":
       return `🚚 Способ получения: Такси по Кишинёву (оплачивает клиент)\n🏠 Адрес: ${d.address}`;
     case "pickup":
@@ -141,6 +143,7 @@ export function fieldsFromCaption(caption: string, now: Date): OrderFields {
       }
     }
   } else if (method === "novapost") {
+    f.city = after(lines, "📍 Город:");
     f.branch = after(lines, "📦 Отделение №");
   } else if (method === "taxi") {
     f.address = after(lines, "🏠 Адрес:");
@@ -225,7 +228,7 @@ export function fieldsTemplate(f: OrderFields): string {
   if (f.method === "posta") {
     lines.push(`Индекс: ${f.postalCode ?? ""}`, `Город: ${f.city ?? ""}`, `Район: ${f.district ?? ""}`, `Улица: ${f.street ?? ""}`);
   } else if (f.method === "novapost") {
-    lines.push(`Отделение: ${f.branch ?? ""}`);
+    lines.push(`Город: ${f.city ?? ""}`, `Отделение: ${f.branch ?? ""}`);
   } else if (f.method === "taxi") {
     lines.push(`Адрес: ${f.address ?? ""}`);
   }
@@ -301,8 +304,9 @@ export function applyTemplate(text: string, current: OrderFields, now: Date): Te
 
   // Поля других способов не храним: при смене способа они бы «всплыли» снова.
   if (next.method !== "posta") {
-    next.postalCode = next.city = next.district = next.street = undefined;
+    next.postalCode = next.district = next.street = undefined;
   }
+  if (!isPostMethod(next.method)) next.city = undefined;
   if (next.method !== "novapost") next.branch = undefined;
   if (next.method !== "taxi") next.address = undefined;
 
@@ -312,6 +316,10 @@ export function applyTemplate(text: string, current: OrderFields, now: Date): Te
     return fail("Для почты нужны: индекс, город, район");
   }
   if (next.method === "novapost" && !next.branch) return fail("Для Nova Poshta нужен номер отделения");
+  // Старый заказ без города можно править дальше; город нужен, когда меняют саму доставку.
+  if (next.method === "novapost" && !next.city && (current.method !== "novapost" || next.branch !== current.branch)) {
+    return fail("Для Nova Poshta нужен город");
+  }
   if (next.method === "taxi" && !next.address) return fail("Для такси нужен адрес");
   if (!next.name) return fail("Имя не может быть пустым");
 

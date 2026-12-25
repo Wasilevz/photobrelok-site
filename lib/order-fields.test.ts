@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyTemplate, fieldsFromCaption, fieldsTemplate, setFieldLines } from "./order-fields.ts";
+import { applyTemplate, buildDeliveryText, fieldsFromCaption, fieldsTemplate, setFieldLines } from "./order-fields.ts";
+import { buildOrderCaption } from "./telegram-orders.ts";
 
 const now = new Date("2026-11-15T10:00:00Z");
 const OLD_POST = "🔥 Новый заказ #YRQ5EQ\n👤 Клиент: Илья\n🏠 Улица: 77828888\n🏘 Район: Мечникова 31\n📮 Индекс: 3300\n🏙 Город: Тирасполь\n📞 Тел: 60790351\n📣 Источник: переход с l.instagram.com\n🚚 Способ получения: Poșta Moldovei — 30 лей\n🕒 14.11 09:40 · ✏️ Доставка изменена\n📝 ОПЛАЧЕНО 280 ЛЕЙ";
@@ -89,4 +90,40 @@ test("setFieldLines on old caption drops photo line and rebuilds address", () =>
   assert.ok(!out.includes("📸"));
   assert.ok(out.includes("🏙 Город: Vasileuți"));
   assert.ok(out.includes("🏘 Район: Рышканы"));
+});
+
+/* Nova Poshta: номера отделений повторяются в разных городах, поэтому город обязателен */
+const NEW_NOVA = "🔥 Новый заказ #MCF9HZ\n👤 Клиент: Иван\n📞 Тел: 68736597\n🚚 Способ получения: Nova Poshta — 60 лей\n📍 Город: Бельцы\n📦 Отделение №1";
+
+test("Nova Poshta: city stands right above the branch in the caption", () => {
+  assert.equal(
+    buildDeliveryText("novapost", { city: "Бельцы", branch: "1" }),
+    "🚚 Способ получения: Nova Poshta — 60 лей\n📍 Город: Бельцы\n📦 Отделение №1",
+  );
+});
+test("Nova Poshta: city survives reading and rebuilding the caption", () => {
+  const f = fieldsFromCaption(NEW_NOVA, now);
+  assert.equal(f.city, "Бельцы");
+  assert.equal(setFieldLines(NEW_NOVA, f), NEW_NOVA);
+});
+test("Nova Poshta: old order without city gets no empty city line", () => {
+  const out = setFieldLines(OLD_NOVA, fieldsFromCaption(OLD_NOVA, now));
+  assert.ok(!out.includes("Город"));
+  assert.ok(out.includes("📦 Отделение №1"));
+});
+test("Nova Poshta: new site order caption has city and branch", () => {
+  const caption = buildOrderCaption({
+    orderId: "ABC234", name: "Иван", phone: "+373 68 736 597", langNote: "",
+    deliveryBlock: buildDeliveryText("novapost", { city: "Бельцы", branch: "1" }),
+    urgent: false, wantedDate: "2026-11-27", shipBy: "2026-11-24",
+  });
+  assert.ok(caption.endsWith("🚚 Способ получения: Nova Poshta — 60 лей\n📍 Город: Бельцы\n📦 Отделение №1"), caption);
+});
+test("Nova Poshta template: city is shown, kept and required", () => {
+  const f = fieldsFromCaption(NEW_NOVA, now);
+  const same = applyTemplate(fieldsTemplate(f), f, now);
+  assert.ok(same.ok);
+  assert.deepEqual(same.fields, f);
+  const pickup = fieldsFromCaption(UPSELL, now);
+  assert.equal((applyTemplate("Способ: новая почта\nОтделение: 1", pickup, now) as { error: string }).error, "Для Nova Poshta нужен город");
 });
