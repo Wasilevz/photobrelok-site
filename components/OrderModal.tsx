@@ -190,7 +190,10 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
       if (!district.trim()) next.district = d.fieldRequired;
       if (!city.trim()) next.city = d.fieldRequired;
     }
-    if (method === 'novapost' && !novaPostBranch.trim()) next.novaPostBranch = d.fieldRequired;
+    if (method === 'novapost') {
+      if (!city.trim()) next.city = d.fieldRequired;
+      if (!novaPostBranch.trim()) next.novaPostBranch = d.fieldRequired;
+    }
     if (!when) next.when = w.chooseDate;
     if (isTaxi && !taxiAddress.trim()) next.taxiAddress = d.fieldRequired;
     if (!dataConsent) next.consent = dict.orderModal.consent.requiredHint;
@@ -216,7 +219,7 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
       method === 'posta'
         ? { method, surname: surname.trim(), postalCode: postalCode.trim(), street: street.trim(), city: city.trim(), district: district.trim() }
         : method === 'novapost'
-          ? { method, novaPostBranch: novaPostBranch.trim() }
+          ? { method, city: city.trim(), novaPostBranch: novaPostBranch.trim() }
           : isTaxi
             ? { method: 'taxi', address: taxiAddress.trim() }
             : { method };
@@ -236,6 +239,28 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
   const smallInput = (key: FieldKey) => inputClass(!!errors[key]);
   const describedBy = (key: FieldKey, hintId?: string) =>
     [errors[key] ? `${FIELD_ID[key]}-err` : null, hintId ?? null].filter(Boolean).join(' ') || undefined;
+
+  // Одно поле на оба способа почты: введённый город не теряется при переключении
+  const cityField = (
+    <div>
+      <label htmlFor="city" className="block text-[#5C564E] text-sm mb-1">{d.cityLabel}</label>
+      <input
+        id="city"
+        name="f_ct"
+        autoComplete="off"
+        enterKeyHint="next"
+        type="text"
+        required
+        value={city}
+        onChange={(e) => { setCity(e.target.value); clearError('city'); }}
+        aria-invalid={!!errors.city}
+        aria-describedby={describedBy('city')}
+        placeholder={d.cityPlaceholder}
+        className={smallInput('city')}
+      />
+      <FieldError id="city-err" message={errors.city} />
+    </div>
+  );
 
   const progressText =
     uploadProgress?.stage === 'finishing'
@@ -397,24 +422,7 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="city" className="block text-[#5C564E] text-sm mb-1">{d.cityLabel}</label>
-                    <input
-                      id="city"
-                      name="f_ct"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      type="text"
-                      required
-                      value={city}
-                      onChange={(e) => { setCity(e.target.value); clearError('city'); }}
-                      aria-invalid={!!errors.city}
-                      aria-describedby={describedBy('city')}
-                      placeholder={d.cityPlaceholder}
-                      className={smallInput('city')}
-                    />
-                    <FieldError id="city-err" message={errors.city} />
-                  </div>
+                  {cityField}
                   <div>
                     <label htmlFor="street" className="block text-[#5C564E] text-sm mb-1">{d.streetLabel}</label>
                     <input
@@ -440,24 +448,27 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
             </label>
 
             {method === 'novapost' && (
-              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 sm:col-span-3 sm:row-start-2">
-                <label htmlFor="novapost-branch" className="block text-[#5C564E] text-sm mb-1">{d.branchLabel}</label>
-                <input
-                  id="novapost-branch"
-                  name="f_nb"
-                  autoComplete="off"
-                  inputMode="numeric"
-                  enterKeyHint="done"
-                  type="text"
-                  required
-                  value={novaPostBranch}
-                  onChange={(e) => { setNovaPostBranch(e.target.value); clearError('novaPostBranch'); }}
-                  aria-invalid={!!errors.novaPostBranch}
-                  aria-describedby={describedBy('novaPostBranch')}
-                  placeholder={d.branchPlaceholder}
-                  className={smallInput('novaPostBranch')}
-                />
-                <FieldError id="novapost-branch-err" message={errors.novaPostBranch} />
+              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:col-span-3 sm:row-start-2">
+                {cityField}
+                <div>
+                  <label htmlFor="novapost-branch" className="block text-[#5C564E] text-sm mb-1">{d.branchLabel}</label>
+                  <input
+                    id="novapost-branch"
+                    name="f_nb"
+                    autoComplete="off"
+                    inputMode="numeric"
+                    enterKeyHint="done"
+                    type="text"
+                    required
+                    value={novaPostBranch}
+                    onChange={(e) => { setNovaPostBranch(e.target.value); clearError('novaPostBranch'); }}
+                    aria-invalid={!!errors.novaPostBranch}
+                    aria-describedby={describedBy('novaPostBranch')}
+                    placeholder={d.branchPlaceholder}
+                    className={smallInput('novaPostBranch')}
+                  />
+                  <FieldError id="novapost-branch-err" message={errors.novaPostBranch} />
+                </div>
               </div>
             )}
 

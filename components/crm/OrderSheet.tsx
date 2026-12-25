@@ -389,7 +389,11 @@ export default function OrderSheet({
                           {[o.postalCode && `MD-${o.postalCode.replace(/^MD-?/i, "")}`, o.city, o.district && `р-н ${o.district}`, o.street].filter(Boolean).join(", ")}
                         </span>
                       )}
-                      {o.method === "novapost" && <span className="block text-sm text-[#5C564E]">Отделение №{o.branch}</span>}
+                      {o.method === "novapost" && (
+                        <span className="block text-sm text-[#5C564E]">
+                          {o.city ?? "⚠️ город не указан"}, отделение №{o.branch}
+                        </span>
+                      )}
                       {o.method === "taxi" && <span className="block text-sm text-[#5C564E]">{o.address}</span>}
                     </>
                   }

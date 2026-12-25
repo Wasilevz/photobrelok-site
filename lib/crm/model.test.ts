@@ -223,3 +223,21 @@ test("трек-код: только для почты, без пробелов, 
   assert.equal(orderToRow({ track: "RR1MD" }).track, "RR1MD");
   assert.equal(rowToOrder({ code: "X", track: "RR1MD" }).track, "RR1MD");
 });
+test("Nova Poshta: city is required with the branch and is stored", () => {
+  const noCity = applyPatch(order(), { method: "novapost", branch: "1" }, now);
+  assert.equal(noCity.ok ? "" : noCity.error, "Для Nova Poshta нужен город");
+  const r = applyPatch(order(), { method: "novapost", city: "Бельцы", branch: "1" }, now);
+  assert.ok(r.ok);
+  assert.equal(r.next.city, "Бельцы");
+  assert.equal(toFields(r.next).city, "Бельцы");
+});
+test("Nova Poshta: old order without city can still get a new date", () => {
+  const old = order({ method: "novapost", branch: "1" });
+  assert.ok(applyPatch(old, { wantedDate: "2026-11-27", urgent: false }, now).ok);
+});
+test("switching from post to Nova Poshta drops index, district and street", () => {
+  const post = order({ method: "posta", postalCode: "3100", city: "Бельцы", district: "Бельцы", street: "Мира 1" });
+  const r = applyPatch(post, { method: "novapost", city: "Бельцы", branch: "1" }, now);
+  assert.ok(r.ok);
+  assert.deepEqual([r.next.postalCode, r.next.city, r.next.district, r.next.street], [null, "Бельцы", null, null]);
+});
