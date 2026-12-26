@@ -80,28 +80,30 @@ export function patchOrder(code: string, patch: OrderPatch) {
 /**
  * Список заказов с опросом каждые 20 секунд, пока вкладка видима. track(promise) — пока идёт сохранение,
  * ответы опроса не применяются (иначе заказ на секунду «прыгает» обратно в старую колонку).
- * Все завершённые загружаем при открытии и возврате на вкладку, опрос — только за последние POLL_DONE_DAYS: старые почти не меняются.
+ * Все завершённые загружаем при открытии, возврате на вкладку и раз в FULL_EVERY_MS, остальной опрос — только за последние
+ * POLL_DONE_DAYS: старые почти не меняются.
  */
 const POLL_DONE_DAYS = 30;
+const FULL_EVERY_MS = 5 * 60_000;
 
 export function useOrders(query: string, enabled: boolean) {
   const [orders, setOrders] = useState<CrmOrder[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const seq = useRef(0);
   const saving = useRef(0);
-  const allLoaded = useRef(false);
+  const fullAt = useRef(0); // когда последний раз загружали всё; 0 — загрузить заново
 
   const reload = useCallback(async () => {
     const mine = ++seq.current;
     try {
-      const recentOnly = allLoaded.current && !query.trim();
+      const recentOnly = Date.now() - fullAt.current < FULL_EVERY_MS && !query.trim();
       const since = Date.now() - POLL_DONE_DAYS * 86400_000;
       const params = new URLSearchParams({ doneDays: recentOnly ? String(POLL_DONE_DAYS) : "all" });
       if (query.trim()) params.set("q", query.trim());
       const data = await api<{ orders: CrmOrder[] }>(`/api/crm/orders?${params}`);
       if (mine !== seq.current || saving.current > 0) return; // устаревший ответ или идёт сохранение
       setOrders((list) => (recentOnly && list ? mergeOrders(list, data.orders, since) : data.orders));
-      allLoaded.current = true;
+      if (!recentOnly) fullAt.current = Date.now();
       setError(null);
     } catch (e) {
       if (mine === seq.current) setError(e instanceof ApiError ? e : new ApiError("Ошибка сети", 0));
@@ -119,14 +121,14 @@ export function useOrders(query: string, enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    allLoaded.current = false; // открыли доску или сменили поиск — список нужен целиком
+    fullAt.current = 0; // открыли доску или сменили поиск — список нужен целиком
     const first = setTimeout(reload, query ? 250 : 0); // поиск — с небольшой задержкой
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void reload();
     }, 20_000);
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
-      allLoaded.current = false;
+      fullAt.current = 0;
       void reload();
     };
     document.addEventListener("visibilitychange", onVisible);

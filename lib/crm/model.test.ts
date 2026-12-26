@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import {
   type CrmOrder,
   applyPatch,
+  boardColumnOf,
+  daysSinceSent,
+  dropPatch,
+  sortUnpaid,
   columnLabel,
   columnOf,
   nextStage,
@@ -263,4 +267,30 @@ test("switching from post to Nova Poshta drops index, district and street", () =
   const r = applyPatch(post, { method: "novapost", city: "Бельцы", branch: "1" }, now);
   assert.ok(r.ok);
   assert.deepEqual([r.next.postalCode, r.next.city, r.next.district, r.next.street], [null, "Бельцы", null, null]);
+});
+
+test("доска: графа «Отправлен, ждём деньги» — только почта без оплаты и без возврата", () => {
+  const sent = { stage: "done" as const, method: "posta" as const };
+  assert.equal(boardColumnOf(order(sent)), "unpaid");
+  assert.equal(boardColumnOf(order({ ...sent, method: "novapost" })), "unpaid");
+  assert.equal(columnOf(order(sent)), "done"); // стадия и тема Telegram не меняются
+  assert.equal(boardColumnOf(order({ ...sent, moneyAt: "2026-11-16T10:00:00Z" })), "done");
+  assert.equal(boardColumnOf(order({ ...sent, returnedAt: "2026-11-16T10:00:00Z" })), "done");
+  assert.equal(boardColumnOf(order({ stage: "ready", method: "posta" })), "ship");
+  assert.equal(boardColumnOf(order({ stage: "done", method: "pickup" })), "done");
+});
+
+test("доска: перетаскивание в «ждём деньги» и из неё", () => {
+  assert.deepEqual(dropPatch(order({ stage: "ready", method: "posta" }), "unpaid"), { ok: true, patch: { stage: "done" } });
+  assert.deepEqual(dropPatch(order({ stage: "done", method: "posta" }), "done"), { ok: true, patch: { money: "received" } });
+  assert.deepEqual(dropPatch(order({ stage: "done", method: "posta" }), "production"), { ok: true, patch: { stage: "production" } });
+  assert.equal(dropPatch(order({ stage: "ready", method: "pickup" }), "unpaid").ok, false); // иначе самовывоз стал бы оплаченным
+  assert.equal(dropPatch(order({ stage: "done", method: "posta", moneyAt: "2026-11-16T10:00:00Z" }), "unpaid").ok, false);
+});
+
+test("ждём деньги: дни по календарю Кишинёва, дольше всех — сверху", () => {
+  assert.equal(daysSinceSent({ stageChangedAt: "2026-11-15T22:30:00Z" }, now), 0); // 00:30 16-го в Кишинёве
+  assert.equal(daysSinceSent({ stageChangedAt: "2026-11-06T10:00:00Z" }, now), 10);
+  const list = [order({ code: "NEW222", stageChangedAt: "2026-11-14T10:00:00Z" }), order({ code: "OLD222", stageChangedAt: "2026-11-01T10:00:00Z" })];
+  assert.deepEqual(sortUnpaid(list).map((o) => o.code), ["OLD222", "NEW222"]);
 });

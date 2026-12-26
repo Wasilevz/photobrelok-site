@@ -116,6 +116,47 @@ export function moneyState(o: Pick<CrmOrder, "stage" | "moneyAt" | "returnedAt">
   return o.stage === "done" ? "pending" : "none";
 }
 
+/**
+ * Графы доски: те же колонки плюс «Отправлен, ждём деньги» — почтовые посылки, которые уже ушли, а деньги не пришли.
+ * Это не стадия: в базе и в темах Telegram такой заказ остаётся «Завершён» (columnOf).
+ */
+export type BoardColumn = Column | "unpaid";
+export const BOARD_COLUMNS: BoardColumn[] = ["new", "production", "pickup", "ship", "unpaid", "done"];
+
+export function boardColumnOf(o: Pick<CrmOrder, "stage" | "method" | "moneyAt" | "returnedAt">): BoardColumn {
+  return isPostMethod(o.method) && moneyState(o) === "pending" ? "unpaid" : columnOf(o);
+}
+
+export function boardColumnLabel(c: BoardColumn): string {
+  return c === "unpaid" ? "⏳ Отправлен, ждём деньги" : columnLabel(c);
+}
+
+/** Что сохранить, когда заказ перетащили в графу доски. */
+export function dropPatch(o: CrmOrder, to: BoardColumn): { ok: true; patch: OrderPatch } | { ok: false; error: string } {
+  if (to === "unpaid") {
+    if (!isPostMethod(o.method)) return { ok: false, error: "Эта графа — только для отправленных почтой" };
+    // Дату получения денег случайным перетаскиванием не стираем: отмена — кнопкой в карточке.
+    if (o.stage === "done") return { ok: false, error: "Оплата уже отмечена — изменить можно в карточке заказа" };
+    return { ok: true, patch: { stage: "done" } };
+  }
+  if (to === "done" && boardColumnOf(o) === "unpaid") return { ok: true, patch: { money: "received" } };
+  return { ok: true, patch: { stage: stageOfColumn(to) } };
+}
+
+/** Через сколько дней после отправки ожидание денег считается долгим (утренняя сводка и доска). */
+export const MONEY_WAIT_DAYS = 10;
+
+/** Сколько дней назад посылка отправлена (по календарю Кишинёва). */
+export function daysSinceSent(o: Pick<CrmOrder, "stageChangedAt">, now: Date): number {
+  const utc = (day: string) => Date.parse(`${day}T00:00:00Z`);
+  return Math.max(0, Math.round((utc(chisinauToday(now)) - utc(chisinauToday(new Date(o.stageChangedAt)))) / 86400_000));
+}
+
+/** Ждём деньги: сверху те, что отправлены раньше всех. */
+export function sortUnpaid(list: CrmOrder[]): CrmOrder[] {
+  return [...list].sort((a, b) => Date.parse(a.stageChangedAt) - Date.parse(b.stageChangedAt));
+}
+
 /** Себестоимость единиц, задаётся в отчётах (crm_settings). */
 export type Costs = { keychain: number; box: number };
 export const ZERO_COSTS: Costs = { keychain: 0, box: 0 };

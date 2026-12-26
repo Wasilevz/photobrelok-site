@@ -34,9 +34,13 @@ test("без doneDays — все заказы, без срока и без по�
   assert.ok(log.every((q) => !q.has("or") && q.get("deleted_at") === "is.null"));
 });
 
-test("с doneDays — завершённые только за этот срок", async () => {
+test("с doneDays — завершённые за этот срок и неоплаченные почтовые за любой", async () => {
   total = 1;
   log.length = 0;
   await listOrders({ doneDays: 30 });
-  assert.match(log[0].get("or") ?? "", /^\(stage\.neq\.done,stage_changed_at\.gte\./);
+  assert.equal(log.length, 1);
+  assert.match(
+    log[0].get("or") ?? "",
+    /^\(stage\.neq\.done,stage_changed_at\.gte\."[^"]+",and\(stage\.eq\.done,money_at\.is\.null,returned_at\.is\.null,method\.in\.\(posta,novapost\)\)\)$/,
+  );
 });
