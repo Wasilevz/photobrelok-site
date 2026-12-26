@@ -15,7 +15,6 @@ export default function CrmPage() {
   const [tgReady, setTgReady] = useState(() => !!initData()); // подпись входа уже в адресе — не ждём скрипт Telegram
   const [tgLoaded, setTgLoaded] = useState(false);
   const [query, setQuery] = useState("");
-  const [doneDays, setDoneDays] = useState(30);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -44,7 +43,7 @@ export default function CrmPage() {
     setTgLoaded(true);
   };
 
-  const { orders, setOrders, error, reload, track } = useOrders(query, doneDays, tgReady);
+  const { orders, setOrders, error, reload, track } = useOrders(query, tgReady);
 
   // Первый запрос ушёл раньше, чем Telegram отдал подпись входа (медленный компьютер), — повторяем уже со входом.
   // Только один раз: подпись живёт 24 ч, и с просроченной каждый 401 давал новый повтор — тысячи запросов в минуту.
@@ -173,7 +172,6 @@ export default function CrmPage() {
             onDownload={download}
             onAction={act}
             onDrop={drop}
-            onMoreDone={() => setDoneDays((d) => d + 60)}
             searching={query.trim().length > 0}
             notify={notify}
           />

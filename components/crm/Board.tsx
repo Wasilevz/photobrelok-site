@@ -13,6 +13,7 @@ import {
   boardColumnOf,
   daysSinceSent,
   moneyState,
+  sortDone,
   sortOrders,
   sortUnpaid,
 } from "@/lib/crm/model";
@@ -113,7 +114,6 @@ export default function Board({
   onDownload,
   onAction,
   onDrop,
-  onMoreDone,
   notify,
   searching,
 }: {
@@ -124,13 +124,13 @@ export default function Board({
   onDownload: (code: string) => void;
   onAction: (order: CrmOrder, action: QuickAction) => void;
   onDrop: (code: string, column: BoardColumn) => void;
-  onMoreDone: () => void;
   notify: (text: string) => void;
 }) {
   const [tab, setTab] = useState<BoardColumn>("new");
   const [over, setOver] = useState<BoardColumn | null>(null);
   const today = chisinauToday(new Date());
-  const byColumn = Object.fromEntries(BOARD_COLUMNS.map((c) => [c, (c === "unpaid" ? sortUnpaid : sortOrders)(orders.filter((o) => boardColumnOf(o) === c))])) as Record<BoardColumn, CrmOrder[]>;
+  const sorted = { unpaid: sortUnpaid, done: sortDone } as Partial<Record<BoardColumn, typeof sortOrders>>;
+  const byColumn = Object.fromEntries(BOARD_COLUMNS.map((c) => [c, (sorted[c] ?? sortOrders)(orders.filter((o) => boardColumnOf(o) === c))])) as Record<BoardColumn, CrmOrder[]>;
 
   const postOrders = byColumn.ship.filter((o) => o.method === "posta");
   const postCodes = postOrders.map((o) => o.code);
@@ -165,11 +165,6 @@ export default function Board({
           />
         ))}
       </ul>
-      {c === "done" && (
-        <button type="button" onClick={onMoreDone} className={`${btnPlain} mt-2 w-full`}>
-          Показать более старые
-        </button>
-      )}
     </>
   );
 

@@ -47,26 +47,28 @@ export async function getOrder(code: string): Promise<CrmOrder | null> {
   return data ? rowToOrder(withCount(data)) : null;
 }
 
-/** Доска: все незавершённые, завершённые за doneDays и отправленные почтой без оплаты — за любой срок. С поиском — по всем заказам, без ограничения по сроку. */
-export async function listOrders(opts: { doneDays: number; q?: string }): Promise<CrmOrder[]> {
-  const base = () => db().from("crm_orders").select(ORDER_SELECT).is("deleted_at", null).order("created_at", { ascending: false }).limit(500);
-  let query = base();
+const PAGE = 1000; // больше Supabase за один запрос не отдаёт
+
+/** Доска: все незавершённые, завершённые за doneDays (без doneDays — все) и отправленные почтой без оплаты — за любой срок. С поиском — по всем заказам, без ограничения по сроку. */
+export async function listOrders(opts: { doneDays?: number; q?: string }): Promise<CrmOrder[]> {
+  let query = db().from("crm_orders").select(ORDER_SELECT).is("deleted_at", null).order("created_at", { ascending: false }).order("code");
   const q = (opts.q ?? "").replace(/[^\p{L}\p{N}\s+]/gu, "").trim().slice(0, 40);
   if (q) {
     // Трек-код ищем и без пробелов: в SMS почты его могут написать «RR 123 456 789 MD». Значения в кавычках: в них бывают пробелы.
     const track = q.replace(/\s+/g, "");
     query = query.or(`name.ilike."*${q}*",phone.ilike."*${q}*",code.ilike."*${q}*",track.ilike."*${track}*"`);
-  } else {
+  } else if (opts.doneDays !== undefined) {
     const since = new Date(Date.now() - opts.doneDays * 86400_000).toISOString();
-    query = query.or(`stage.neq.done,stage_changed_at.gte."${since}"`);
+    const unpaid = "and(stage.eq.done,money_at.is.null,returned_at.is.null,method.in.(posta,novapost))";
+    query = query.or(`stage.neq.done,stage_changed_at.gte."${since}",${unpaid}`);
   }
-  // Неоплаченные — отдельным запросом: в общем списке самые старые из них отрезал бы лимит в 500 строк.
-  const unpaid = q ? null : base().eq("stage", "done").is("money_at", null).is("returned_at", null).in("method", ["posta", "novapost"]);
-  const [main, waiting] = await Promise.all([query, unpaid]);
-  if (main.error) fail("list", main.error);
-  if (waiting?.error) fail("list unpaid", waiting.error);
-  const rows = new Map([...(main.data ?? []), ...(waiting?.data ?? [])].map((row) => [row.code as string, row]));
-  return [...rows.values()].map((row) => rowToOrder(withCount(row)));
+  const orders: CrmOrder[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query.range(from, from + PAGE - 1);
+    if (error) fail("list", error);
+    for (const row of data ?? []) orders.push(rowToOrder(withCount(row)));
+    if ((data ?? []).length < PAGE) return orders;
+  }
 }
 
 /** Только update — строки заказов никогда не удаляются. */
