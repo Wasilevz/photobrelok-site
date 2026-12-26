@@ -1,10 +1,9 @@
 // Утренняя сводка в чат производства: что просрочено, что выдать и отправить сегодня, что на завтра,
 // по каким посылкам давно ждём деньги. Чистая функция — без сети, её проверяют тесты.
 import { addDays, chisinauToday, formatDay, isPostMethod } from "../delivery-dates.ts";
-import { type CrmOrder, columnLabel, columnOf, moneyState, sortOrders } from "./model.ts";
+import { type CrmOrder, MONEY_WAIT_DAYS, columnLabel, columnOf, moneyState, sortOrders } from "./model.ts";
 
 const MAX_LINES = 15; // на раздел; остальное — «…и ещё N»
-const MONEY_WAIT_DAYS = 10;
 
 const day = (d: string) => formatDay(d, "ru");
 

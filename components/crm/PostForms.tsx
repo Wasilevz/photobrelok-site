@@ -229,7 +229,7 @@ export function PostFormsButtons({
 
   return (
     <>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy !== null || codes.length === 0} onClick={() => void run("ramburs")} className={cls}>
           {busy === "ramburs" ? "Готовим…" : `🖨 Отправление${n(codes)}`}
         </button>

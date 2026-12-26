@@ -1,12 +1,23 @@
 "use client";
 
-// Доска: телефон — вкладки колонок со счётчиками; компьютер (≥1024px) — 5 колонок и перетаскивание.
+// Доска: телефон — вкладки колонок со счётчиками; компьютер (≥1024px) — 6 колонок и перетаскивание.
 // Под каждым заказом — кнопка следующего шага (та же, что в чате производства): карточку открывать не нужно.
 import { useState } from "react";
-import { type Column, type CrmOrder, COLUMNS, amountDue, columnLabel, columnOf, moneyState, sortOrders } from "@/lib/crm/model";
-import { isPostMethod } from "@/lib/delivery-dates";
+import {
+  type BoardColumn,
+  type CrmOrder,
+  BOARD_COLUMNS,
+  MONEY_WAIT_DAYS,
+  amountDue,
+  boardColumnLabel,
+  boardColumnOf,
+  daysSinceSent,
+  moneyState,
+  sortOrders,
+  sortUnpaid,
+} from "@/lib/crm/model";
 import { type QuickAction, quickAction } from "@/lib/crm/chat";
-import { chisinauToday } from "@/lib/delivery-dates";
+import { chisinauToday, formatDay, isPostMethod } from "@/lib/delivery-dates";
 import { METHOD_LABEL, chatMessageUrl, dateLabel } from "./format";
 import { PostFormsButtons } from "./PostForms";
 import { badge, btnPlain, btnPrimary, card } from "./ui";
@@ -32,6 +43,8 @@ function OrderListItem({
   const late = order.stage !== "done" && !!order.wantedDate && order.wantedDate < today;
   const isToday = order.stage !== "done" && order.wantedDate === today;
   // Трек-код нужен, как только посылка готова к отправке: по нему узнаём заказ из SMS почты.
+  const unpaid = boardColumnOf(order) === "unpaid";
+  const waitDays = unpaid ? daysSinceSent(order, new Date()) : 0;
   const needTrack = isPostMethod(order.method) && (order.stage === "ready" || money === "pending");
   return (
     <li
@@ -64,7 +77,12 @@ function OrderListItem({
           <div className="mt-1.5 flex flex-wrap gap-1">
             {order.urgent && <span className={`${badge} bg-[#B42318] text-white`}>⚡ СРОЧНО</span>}
             {order.paid && <span className={`${badge} bg-[#ECFDF3] text-[#067647]`}>💳 ОПЛАЧЕН</span>}
-            {money === "pending" && <span className={`${badge} bg-[#FFFAEB] text-[#B54708]`}>⏳ ждём деньги</span>}
+            {unpaid && (
+              <span className={`${badge} ${waitDays >= MONEY_WAIT_DAYS ? "bg-[#FEF3F2] text-[#B42318]" : "bg-[#FFFAEB] text-[#B54708]"}`}>
+                📮 отправлен {formatDay(chisinauToday(new Date(order.stageChangedAt)), "ru")} · {waitDays === 0 ? "сегодня" : `${waitDays} дн.`}
+              </span>
+            )}
+            {money === "pending" && !unpaid && <span className={`${badge} bg-[#FFFAEB] text-[#B54708]`}>⏳ ждём деньги</span>}
             {money === "returned" && <span className={`${badge} bg-[#FEF3F2] text-[#B42318]`}>↩️ возврат</span>}
             {order.qty > 1 && <span className={`${badge} bg-[#F5F1E8] text-[#191715]`}>🔑 {order.qty} шт.</span>}
             {order.commentsCount > 0 && <span className={`${badge} bg-[#F5F1E8] text-[#191715]`}>💬 {order.commentsCount}</span>}
@@ -105,27 +123,32 @@ export default function Board({
   onOpen: (code: string) => void;
   onDownload: (code: string) => void;
   onAction: (order: CrmOrder, action: QuickAction) => void;
-  onDrop: (code: string, column: Column) => void;
+  onDrop: (code: string, column: BoardColumn) => void;
   onMoreDone: () => void;
   notify: (text: string) => void;
 }) {
-  const [tab, setTab] = useState<Column>("new");
-  const [over, setOver] = useState<Column | null>(null);
+  const [tab, setTab] = useState<BoardColumn>("new");
+  const [over, setOver] = useState<BoardColumn | null>(null);
   const today = chisinauToday(new Date());
-  const byColumn = Object.fromEntries(COLUMNS.map((c) => [c, sortOrders(orders.filter((o) => columnOf(o) === c))])) as Record<Column, CrmOrder[]>;
+  const byColumn = Object.fromEntries(BOARD_COLUMNS.map((c) => [c, (c === "unpaid" ? sortUnpaid : sortOrders)(orders.filter((o) => boardColumnOf(o) === c))])) as Record<BoardColumn, CrmOrder[]>;
 
   const postOrders = byColumn.ship.filter((o) => o.method === "posta");
   const postCodes = postOrders.map((o) => o.code);
   const codCodes = postOrders.filter((o) => !o.paid).map((o) => o.code);
 
   // Поиск: если в открытой вкладке ничего не нашлось — показываем первую, где нашлось.
-  const shown = (searching && byColumn[tab].length === 0 ? COLUMNS.find((c) => byColumn[c].length > 0) : undefined) ?? tab;
+  const shown = (searching && byColumn[tab].length === 0 ? BOARD_COLUMNS.find((c) => byColumn[c].length > 0) : undefined) ?? tab;
 
-  const list = (c: Column, draggable: boolean) => (
+  const list = (c: BoardColumn, draggable: boolean) => (
     <>
       {c === "ship" && postCodes.length > 0 && (
         <div className="mb-2">
           <PostFormsButtons codes={postCodes} codCodes={codCodes} notify={notify} countInLabel primary />
+        </div>
+      )}
+      {c === "unpaid" && byColumn[c].length > 0 && (
+        <div className="mb-2 rounded-xl border-2 border-dashed border-[#B54708] bg-[#FFFAEB] px-3 py-2 text-sm">
+          Всего ждём: <b className="tabular-nums">{byColumn[c].reduce((sum, o) => sum + amountDue(o), 0)} лей</b>
         </div>
       )}
       {byColumn[c].length === 0 && <p className="px-1 py-8 text-center text-sm text-[#8A8275]">Здесь пока пусто</p>}
@@ -155,7 +178,7 @@ export default function Board({
       {/* Телефон: вкладки */}
       <div className="lg:hidden">
         <div className="sticky top-[60px] z-10 -mx-4 flex gap-1.5 overflow-x-auto bg-[#F5F1E8] px-4 py-2" role="tablist">
-          {COLUMNS.map((c) => (
+          {BOARD_COLUMNS.map((c) => (
             <button
               key={c}
               type="button"
@@ -166,7 +189,7 @@ export default function Board({
                 shown === c ? "border-[#191715] bg-[#FFC400]" : "border-transparent bg-white"
               }`}
             >
-              {columnLabel(c)} <span className="ml-0.5 tabular-nums opacity-70">{byColumn[c].length}</span>
+              {boardColumnLabel(c)} <span className="ml-0.5 tabular-nums opacity-70">{byColumn[c].length}</span>
             </button>
           ))}
         </div>
@@ -174,11 +197,11 @@ export default function Board({
       </div>
 
       {/* Компьютер: колонки рядом */}
-      <div className="hidden pt-3 lg:grid lg:grid-cols-5 lg:gap-3">
-        {COLUMNS.map((c) => (
+      <div className="hidden pt-3 lg:grid lg:grid-cols-6 lg:gap-3">
+        {BOARD_COLUMNS.map((c) => (
           <section
             key={c}
-            aria-label={columnLabel(c)}
+            aria-label={boardColumnLabel(c)}
             onDragOver={(e) => {
               e.preventDefault();
               setOver(c);
@@ -189,12 +212,12 @@ export default function Board({
               setOver(null);
               const code = e.dataTransfer.getData("text/plain");
               const order = orders.find((o) => o.code === code);
-              if (order && columnOf(order) !== c) onDrop(code, c);
+              if (order && boardColumnOf(order) !== c) onDrop(code, c);
             }}
             className={`min-h-[60vh] rounded-2xl p-2 transition-colors ${over === c ? "bg-[#FFC400]/25 outline-2 outline-dashed outline-[#191715]" : "bg-[#EDE6D6]"}`}
           >
             <h2 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold">
-              {columnLabel(c)} <span className="tabular-nums text-[#5C564E]">{byColumn[c].length}</span>
+              {boardColumnLabel(c)} <span className="tabular-nums text-[#5C564E]">{byColumn[c].length}</span>
             </h2>
             {list(c, true)}
           </section>

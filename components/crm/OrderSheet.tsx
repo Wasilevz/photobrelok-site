@@ -10,8 +10,8 @@ import {
   POST_DELIVERY_FEE,
   URGENT_PRICE,
   amountDue,
-  columnLabel,
-  columnOf,
+  boardColumnLabel,
+  boardColumnOf,
   moneyState,
   nextStage,
   orderBoxes,
@@ -301,7 +301,7 @@ export default function OrderSheet({
             <div className="truncate text-lg font-bold leading-tight">{o ? o.name : `#${code}`}</div>
             {o && (
               <div className="truncate text-xs text-[#5C564E]">
-                <span className="font-mono">#{code}</span> · {columnLabel(columnOf(o))} · пришёл {whenLabel(o.createdAt)}
+                <span className="font-mono">#{code}</span> · {boardColumnLabel(boardColumnOf(o))} · пришёл {whenLabel(o.createdAt)}
               </div>
             )}
           </div>

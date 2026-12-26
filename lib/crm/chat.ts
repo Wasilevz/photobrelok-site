@@ -1,6 +1,6 @@
 // Чат производства: заказ лежит в теме своей стадии, под ним — кнопка следующего шага (одно нажатие),
 // «Назад» на случай ошибки и ссылка в CRM. Чистые функции — без Telegram и базы.
-import { COLUMNS, type Column, type CrmOrder, type OrderPatch, type Stage, STAGES, columnLabel, columnOf, moneyState, nextStage, prevStage } from "./model.ts";
+import { COLUMNS, type Column, type CrmOrder, type OrderPatch, type Stage, STAGES, boardColumnLabel, boardColumnOf, columnLabel, columnOf, moneyState, nextStage, prevStage } from "./model.ts";
 import { isPostMethod } from "../delivery-dates.ts";
 import { crmAppUrl } from "./links.ts";
 
@@ -22,7 +22,7 @@ export type QuickAction = { label: string; patch: OrderPatch; undo: OrderPatch; 
 
 export function quickAction(o: Pick<CrmOrder, "stage" | "method" | "moneyAt" | "returnedAt">): QuickAction | null {
   const next = nextStage(o.stage);
-  if (next) return { label: stepLabel(o, next), patch: { stage: next }, undo: { stage: o.stage }, done: columnLabel(columnOf({ stage: next, method: o.method })) };
+  if (next) return { label: stepLabel(o, next), patch: { stage: next }, undo: { stage: o.stage }, done: boardColumnLabel(boardColumnOf({ ...o, stage: next })) };
   if (isPostMethod(o.method) && moneyState(o) === "pending") {
     return { label: "💰 Деньги получены", patch: { money: "received" }, undo: { money: "pending" }, done: "💰 деньги получены" };
   }
