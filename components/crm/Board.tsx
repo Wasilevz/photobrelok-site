@@ -3,7 +3,7 @@
 // Доска: телефон — вкладки колонок со счётчиками; компьютер (≥1024px) — 5 колонок и перетаскивание.
 // Под каждым заказом — кнопка следующего шага (та же, что в чате производства): карточку открывать не нужно.
 import { useState } from "react";
-import { type Column, type CrmOrder, COLUMNS, amountDue, columnLabel, columnOf, moneyState, sortOrders } from "@/lib/crm/model";
+import { type Column, type CrmOrder, COLUMNS, amountDue, columnLabel, columnOf, moneyState, sortDone, sortOrders } from "@/lib/crm/model";
 import { isPostMethod } from "@/lib/delivery-dates";
 import { type QuickAction, quickAction } from "@/lib/crm/chat";
 import { chisinauToday } from "@/lib/delivery-dates";
@@ -95,7 +95,6 @@ export default function Board({
   onDownload,
   onAction,
   onDrop,
-  onMoreDone,
   notify,
   searching,
 }: {
@@ -106,13 +105,12 @@ export default function Board({
   onDownload: (code: string) => void;
   onAction: (order: CrmOrder, action: QuickAction) => void;
   onDrop: (code: string, column: Column) => void;
-  onMoreDone: () => void;
   notify: (text: string) => void;
 }) {
   const [tab, setTab] = useState<Column>("new");
   const [over, setOver] = useState<Column | null>(null);
   const today = chisinauToday(new Date());
-  const byColumn = Object.fromEntries(COLUMNS.map((c) => [c, sortOrders(orders.filter((o) => columnOf(o) === c))])) as Record<Column, CrmOrder[]>;
+  const byColumn = Object.fromEntries(COLUMNS.map((c) => [c, (c === "done" ? sortDone : sortOrders)(orders.filter((o) => columnOf(o) === c))])) as Record<Column, CrmOrder[]>;
 
   const postOrders = byColumn.ship.filter((o) => o.method === "posta");
   const postCodes = postOrders.map((o) => o.code);
@@ -142,11 +140,6 @@ export default function Board({
           />
         ))}
       </ul>
-      {c === "done" && (
-        <button type="button" onClick={onMoreDone} className={`${btnPlain} mt-2 w-full`}>
-          Показать более старые
-        </button>
-      )}
     </>
   );
 

@@ -146,6 +146,20 @@ export function sortOrders(list: CrmOrder[]): CrmOrder[] {
   });
 }
 
+/** «Завершён»: последние завершённые сверху. */
+export function sortDone(list: CrmOrder[]): CrmOrder[] {
+  return [...list].sort((a, b) => Date.parse(b.stageChangedAt) - Date.parse(a.stageChangedAt));
+}
+
+/**
+ * Опрос приносит завершённые только с момента since — более старые берём из уже загруженных.
+ * Вернули старый заказ в работу — у него новая stageChangedAt, он придёт в fresh и заменит прежнюю копию.
+ */
+export function mergeOrders(loaded: CrmOrder[], fresh: CrmOrder[], since: number): CrmOrder[] {
+  const codes = new Set(fresh.map((o) => o.code));
+  return [...fresh, ...loaded.filter((o) => o.stage === "done" && Date.parse(o.stageChangedAt) < since && !codes.has(o.code))];
+}
+
 export type OrderPatch = Partial<
   Pick<
     CrmOrder,

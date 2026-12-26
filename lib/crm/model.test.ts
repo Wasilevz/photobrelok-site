@@ -9,11 +9,13 @@ import {
   orderBoxes,
   orderCost,
   amountDue,
+  mergeOrders,
   moneyState,
   orderPrice,
   orderToRow,
   prevStage,
   rowToOrder,
+  sortDone,
   sortOrders,
   stageLabel,
   stageOfColumn,
@@ -60,6 +62,27 @@ test("sort: urgent, then nearest date, no date last, then oldest first", () => {
     order({ code: "NODAT2", createdAt: "2026-11-12T00:00:00Z" }),
   ];
   assert.deepEqual(sortOrders(list).map((o) => o.code), ["URGENT", "SOON22", "LATER2", "NODATE", "NODAT2"]);
+});
+test("done: last completed first", () => {
+  const list = [
+    order({ code: "OLDEST", stage: "done", urgent: true, stageChangedAt: "2026-10-01T00:00:00+00:00" }),
+    order({ code: "NEWEST", stage: "done", stageChangedAt: "2026-11-15T00:00:00.123Z" }),
+    order({ code: "MIDDLE", stage: "done", stageChangedAt: "2026-11-01T00:00:00+00:00" }),
+  ];
+  assert.deepEqual(sortDone(list).map((o) => o.code), ["NEWEST", "MIDDLE", "OLDEST"]);
+});
+test("poll keeps older completed orders, but not the ones that changed or left", () => {
+  const since = Date.parse("2026-11-01T00:00:00Z");
+  const old = { stage: "done", stageChangedAt: "2026-10-01T00:00:00Z" } as const;
+  const loaded = [
+    order({ code: "OLDDON", ...old }),
+    order({ code: "REOPEN", ...old }),
+    order({ code: "GONE22", stage: "new" }), // удалён другим менеджером
+    order({ code: "RECENT", stage: "done", stageChangedAt: "2026-11-10T00:00:00Z" }), // тоже удалён
+  ];
+  const fresh = [order({ code: "REOPEN", stage: "production", stageChangedAt: "2026-11-16T00:00:00Z" })];
+  const merged = mergeOrders(loaded, fresh, since);
+  assert.deepEqual(merged.map((o) => [o.code, o.stage]), [["REOPEN", "production"], ["OLDDON", "done"]]);
 });
 test("patch touches only given fields and lists changes", () => {
   const r = applyPatch(order(), { phone: "069708505" }, now);

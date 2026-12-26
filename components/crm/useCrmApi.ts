@@ -2,7 +2,7 @@
 
 // Связь интерфейса CRM с Telegram Mini App и API /api/crm/*.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CrmOrder, OrderPatch } from "@/lib/crm/model";
+import { type CrmOrder, type OrderPatch, mergeOrders } from "@/lib/crm/model";
 
 type TgWebApp = {
   initData: string;
@@ -80,26 +80,33 @@ export function patchOrder(code: string, patch: OrderPatch) {
 /**
  * Список заказов с опросом каждые 20 секунд, пока вкладка видима. track(promise) — пока идёт сохранение,
  * ответы опроса не применяются (иначе заказ на секунду «прыгает» обратно в старую колонку).
+ * Все завершённые загружаем при открытии и возврате на вкладку, опрос — только за последние POLL_DONE_DAYS: старые почти не меняются.
  */
-export function useOrders(query: string, doneDays: number, enabled: boolean) {
+const POLL_DONE_DAYS = 30;
+
+export function useOrders(query: string, enabled: boolean) {
   const [orders, setOrders] = useState<CrmOrder[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const seq = useRef(0);
   const saving = useRef(0);
+  const allLoaded = useRef(false);
 
   const reload = useCallback(async () => {
     const mine = ++seq.current;
     try {
-      const params = new URLSearchParams({ doneDays: String(doneDays) });
+      const recentOnly = allLoaded.current && !query.trim();
+      const since = Date.now() - POLL_DONE_DAYS * 86400_000;
+      const params = new URLSearchParams({ doneDays: recentOnly ? String(POLL_DONE_DAYS) : "all" });
       if (query.trim()) params.set("q", query.trim());
       const data = await api<{ orders: CrmOrder[] }>(`/api/crm/orders?${params}`);
       if (mine !== seq.current || saving.current > 0) return; // устаревший ответ или идёт сохранение
-      setOrders(data.orders);
+      setOrders((list) => (recentOnly && list ? mergeOrders(list, data.orders, since) : data.orders));
+      allLoaded.current = true;
       setError(null);
     } catch (e) {
       if (mine === seq.current) setError(e instanceof ApiError ? e : new ApiError("Ошибка сети", 0));
     }
-  }, [query, doneDays]);
+  }, [query]);
 
   const track = useCallback(async <T,>(work: Promise<T>): Promise<T> => {
     saving.current++;
@@ -112,11 +119,16 @@ export function useOrders(query: string, doneDays: number, enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
+    allLoaded.current = false; // открыли доску или сменили поиск — список нужен целиком
     const first = setTimeout(reload, query ? 250 : 0); // поиск — с небольшой задержкой
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void reload();
     }, 20_000);
-    const onVisible = () => document.visibilityState === "visible" && void reload();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      allLoaded.current = false;
+      void reload();
+    };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearTimeout(first);

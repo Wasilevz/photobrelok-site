@@ -47,21 +47,27 @@ export async function getOrder(code: string): Promise<CrmOrder | null> {
   return data ? rowToOrder(withCount(data)) : null;
 }
 
-/** Доска: все незавершённые и завершённые за doneDays. С поиском — по всем заказам, без ограничения по сроку. */
-export async function listOrders(opts: { doneDays: number; q?: string }): Promise<CrmOrder[]> {
-  let query = db().from("crm_orders").select(ORDER_SELECT).is("deleted_at", null).order("created_at", { ascending: false }).limit(500);
+const PAGE = 1000; // больше Supabase за один запрос не отдаёт
+
+/** Доска: все незавершённые и завершённые за doneDays (без doneDays — все). С поиском — по всем заказам, без ограничения по сроку. */
+export async function listOrders(opts: { doneDays?: number; q?: string }): Promise<CrmOrder[]> {
+  let query = db().from("crm_orders").select(ORDER_SELECT).is("deleted_at", null).order("created_at", { ascending: false }).order("code");
   const q = (opts.q ?? "").replace(/[^\p{L}\p{N}\s+]/gu, "").trim().slice(0, 40);
   if (q) {
     // Трек-код ищем и без пробелов: в SMS почты его могут написать «RR 123 456 789 MD». Значения в кавычках: в них бывают пробелы.
     const track = q.replace(/\s+/g, "");
     query = query.or(`name.ilike."*${q}*",phone.ilike."*${q}*",code.ilike."*${q}*",track.ilike."*${track}*"`);
-  } else {
+  } else if (opts.doneDays !== undefined) {
     const since = new Date(Date.now() - opts.doneDays * 86400_000).toISOString();
     query = query.or(`stage.neq.done,stage_changed_at.gte."${since}"`);
   }
-  const { data, error } = await query;
-  if (error) fail("list", error);
-  return (data ?? []).map((row) => rowToOrder(withCount(row)));
+  const orders: CrmOrder[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query.range(from, from + PAGE - 1);
+    if (error) fail("list", error);
+    for (const row of data ?? []) orders.push(rowToOrder(withCount(row)));
+    if ((data ?? []).length < PAGE) return orders;
+  }
 }
 
 /** Только update — строки заказов никогда не удаляются. */
