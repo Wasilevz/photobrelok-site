@@ -4,7 +4,7 @@ import {
   type CrmOrder,
   applyPatch,
   boardColumnOf,
-  daysSinceSent,
+  daysSince,
   dropPatch,
   sortUnpaid,
   columnLabel,
@@ -21,6 +21,7 @@ import {
   rowToOrder,
   sortDone,
   sortOrders,
+  trackFilledAt,
   stageLabel,
   stageOfColumn,
   toFields,
@@ -34,7 +35,7 @@ function order(p: Partial<CrmOrder> = {}): CrmOrder {
     name: "Мария", phone: "+373 60 024 571", wantedDate: null, urgent: false, method: "pickup",
     postalCode: null, city: null, district: null, street: null, branch: null, address: null,
     qty: 1, price: null, lang: "ru", source: null, pdfPath: null, tgChatId: null, tgMessageId: null, tgCaption: null,
-    flags: [], commentsCount: 0, boxes: null, extraCost: null, paid: false, deletedAt: null, tgThreadId: null, moneyAt: null, returnedAt: null, track: null, ...p,
+    flags: [], commentsCount: 0, boxes: null, extraCost: null, paid: false, deletedAt: null, tgThreadId: null, moneyAt: null, returnedAt: null, track: null, trackAt: null, ...p,
   };
 }
 
@@ -289,8 +290,31 @@ test("доска: перетаскивание в «ждём деньги» и �
 });
 
 test("ждём деньги: дни по календарю Кишинёва, дольше всех — сверху", () => {
-  assert.equal(daysSinceSent({ stageChangedAt: "2026-11-15T22:30:00Z" }, now), 0); // 00:30 16-го в Кишинёве
-  assert.equal(daysSinceSent({ stageChangedAt: "2026-11-06T10:00:00Z" }, now), 10);
-  const list = [order({ code: "NEW222", stageChangedAt: "2026-11-14T10:00:00Z" }), order({ code: "OLD222", stageChangedAt: "2026-11-01T10:00:00Z" })];
-  assert.deepEqual(sortUnpaid(list).map((o) => o.code), ["OLD222", "NEW222"]);
+  assert.equal(daysSince("2026-11-15T22:30:00Z", now), 0); // 00:30 16-го в Кишинёве
+  assert.equal(daysSince("2026-11-06T10:00:00Z", now), 10);
+  const list = [
+    order({ code: "NOTRAK", stageChangedAt: "2026-10-01T10:00:00Z" }),
+    order({ code: "NEW222", track: "A111", trackAt: "2026-11-14T10:00:00Z", stageChangedAt: "2026-10-01T10:00:00Z" }),
+    order({ code: "OLD222", track: "B111", trackAt: "2026-11-01T10:00:00Z" }),
+  ];
+  assert.deepEqual(sortUnpaid(list).map((o) => o.code), ["OLD222", "NEW222", "NOTRAK"]);
+});
+
+test("дата отправки — когда вписали трек-код; исправление опечатки её не сдвигает", () => {
+  const at = (d: number) => `2026-11-0${d}T10:00:00+00:00`;
+  const h = (d: number, track: unknown) => ({ action: "field", details: { track }, created_at: at(d) });
+  assert.equal(trackFilledAt([h(5, ["AAAA1", "AAAA2"]), h(3, [null, "AAAA1"])]), at(3));
+  assert.equal(trackFilledAt([h(3, [null, "AAAA1"]), h(4, ["AAAA1", null]), h(6, [null, "BBBB1"])]), at(6));
+  assert.equal(trackFilledAt([{ action: "field", details: { price: [null, 300] }, created_at: at(1) }]), null);
+
+  const post = { stage: "done" as const, method: "posta" as const };
+  const filled = applyPatch(order(post), { track: "rr1234" }, now);
+  assert.ok(filled.ok && filled.next.trackAt === now.toISOString());
+  const fixed = applyPatch(order({ ...post, track: "RR1", trackAt: at(3) }), { track: "RR1235" }, now);
+  assert.ok(fixed.ok && fixed.next.trackAt === at(3));
+  const cleared = applyPatch(order({ ...post, track: "RR1", trackAt: at(3) }), { track: "" }, now);
+  assert.ok(cleared.ok && cleared.next.trackAt === null);
+
+  const row = { ...orderToRow(order({ ...post, track: "RR1" })), crm_history: [h(3, [null, "RR1"])] };
+  assert.equal(rowToOrder(row).trackAt, at(3));
 });
