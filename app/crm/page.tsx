@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { type Column, type CrmOrder, type OrderPatch, columnLabel, columnOf, stageOfColumn } from "@/lib/crm/model";
+import { type BoardColumn, type CrmOrder, type OrderPatch, boardColumnLabel, boardColumnOf, dropPatch } from "@/lib/crm/model";
+import { isPostMethod } from "@/lib/delivery-dates";
 import type { QuickAction } from "@/lib/crm/chat";
 import Board from "@/components/crm/Board";
 import OrderSheet from "@/components/crm/OrderSheet";
@@ -97,12 +98,19 @@ export default function CrmPage() {
     if (saved) notify(`#${order.code} · ${order.name} → ${action.done}`, () => void change(saved, action.undo));
   };
 
-  const drop = async (code: string, column: Column) => {
+  const drop = async (code: string, column: BoardColumn) => {
     const order = orders?.find((o) => o.code === code);
     if (!order) return;
-    const saved = await change(order, { stage: stageOfColumn(column) });
-    if (saved && columnOf(saved) !== column) {
-      notify(`Способ получения — ${saved.method === "pickup" || saved.method === "taxi" ? "выдача" : "почта"}, заказ в «${columnLabel(columnOf(saved))}»`);
+    const move = dropPatch(order, column);
+    if (!move.ok) return notify(move.error);
+    const saved = await change(order, move.patch);
+    if (!saved) return;
+    const where = boardColumnOf(saved);
+    if (move.patch.money) {
+      notify(`#${saved.code} · ${saved.name} → 💰 деньги получены`, () => void change(saved, { money: "pending" }));
+    } else if (where !== column) {
+      const why = saved.paid && column === "unpaid" ? "Заказ уже оплачен" : `Способ получения — ${isPostMethod(saved.method) ? "почта" : "выдача"}`;
+      notify(`${why}, заказ в «${boardColumnLabel(where)}»`);
     }
   };
 

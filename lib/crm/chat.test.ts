@@ -116,7 +116,7 @@ test("quickAction: шаг вперёд; у отправленного почто
   assert.deepEqual(quickAction({ ...base, stage: "new", method: "pickup" }), {
     label: "▶️ В производство", patch: { stage: "production" }, undo: { stage: "new" }, done: "🛠 В производстве",
   });
-  assert.equal(quickAction({ ...base, stage: "ready", method: "posta" })?.done, "✅ Завершён");
+  assert.equal(quickAction({ ...base, stage: "ready", method: "posta" })?.done, "⏳ Отправлен, ждём деньги");
   assert.deepEqual(quickAction({ ...base, stage: "done", method: "posta" })?.patch, { money: "received" });
   assert.equal(quickAction({ ...base, stage: "done", method: "posta", moneyAt: "2026-11-16T10:00:00Z" }), null);
   assert.equal(quickAction({ ...base, stage: "done", method: "pickup", moneyAt: "2026-11-16T10:00:00Z" }), null);
