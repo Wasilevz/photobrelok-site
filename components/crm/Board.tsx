@@ -11,7 +11,7 @@ import {
   amountDue,
   boardColumnLabel,
   boardColumnOf,
-  daysSinceSent,
+  daysSince,
   moneyState,
   sortDone,
   sortOrders,
@@ -45,7 +45,9 @@ function OrderListItem({
   const isToday = order.stage !== "done" && order.wantedDate === today;
   // Трек-код нужен, как только посылка готова к отправке: по нему узнаём заказ из SMS почты.
   const unpaid = boardColumnOf(order) === "unpaid";
-  const waitDays = unpaid ? daysSinceSent(order, new Date()) : 0;
+  // Дни ожидания — с момента, когда вписали трек-код; нет трек-кода — не считаем.
+  const sentAt = unpaid ? order.trackAt : null;
+  const waitDays = sentAt ? daysSince(sentAt, new Date()) : 0;
   const needTrack = isPostMethod(order.method) && (order.stage === "ready" || money === "pending");
   return (
     <li
@@ -78,12 +80,12 @@ function OrderListItem({
           <div className="mt-1.5 flex flex-wrap gap-1">
             {order.urgent && <span className={`${badge} bg-[#B42318] text-white`}>⚡ СРОЧНО</span>}
             {order.paid && <span className={`${badge} bg-[#ECFDF3] text-[#067647]`}>💳 ОПЛАЧЕН</span>}
-            {unpaid && (
+            {sentAt && (
               <span className={`${badge} ${waitDays >= MONEY_WAIT_DAYS ? "bg-[#FEF3F2] text-[#B42318]" : "bg-[#FFFAEB] text-[#B54708]"}`}>
-                📮 отправлен {formatDay(chisinauToday(new Date(order.stageChangedAt)), "ru")} · {waitDays === 0 ? "сегодня" : `${waitDays} дн.`}
+                📮 отправлен {formatDay(chisinauToday(new Date(sentAt)), "ru")} · {waitDays === 0 ? "сегодня" : `${waitDays} дн.`}
               </span>
             )}
-            {money === "pending" && !unpaid && <span className={`${badge} bg-[#FFFAEB] text-[#B54708]`}>⏳ ждём деньги</span>}
+            {money === "pending" && !sentAt && <span className={`${badge} bg-[#FFFAEB] text-[#B54708]`}>⏳ ждём деньги</span>}
             {money === "returned" && <span className={`${badge} bg-[#FEF3F2] text-[#B42318]`}>↩️ возврат</span>}
             {order.qty > 1 && <span className={`${badge} bg-[#F5F1E8] text-[#191715]`}>🔑 {order.qty} шт.</span>}
             {order.commentsCount > 0 && <span className={`${badge} bg-[#F5F1E8] text-[#191715]`}>💬 {order.commentsCount}</span>}

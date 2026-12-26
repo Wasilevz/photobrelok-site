@@ -23,7 +23,8 @@ function db(): SupabaseClient {
   return client;
 }
 
-const ORDER_SELECT = "*, crm_comments(count)";
+// crm_history — правки полей: из них узнаём, когда вписали трек-код (дата отправки). К запросу нужен .eq("crm_history.action", "field").
+const ORDER_SELECT = "*, crm_comments(count), crm_history(action, details, created_at)";
 
 function withCount(row: Record<string, unknown>): Record<string, unknown> {
   const agg = row.crm_comments as { count?: number }[] | undefined;
@@ -34,7 +35,7 @@ function fail(what: string, error: { message: string } | null): never {
   throw new Error(`CRM ${what}: ${error?.message ?? "unknown error"}`);
 }
 
-type NewOrder = Omit<CrmOrder, "commentsCount" | "boxes" | "extraCost" | "paid" | "deletedAt" | "tgThreadId" | "moneyAt" | "returnedAt" | "track">;
+type NewOrder = Omit<CrmOrder, "commentsCount" | "boxes" | "extraCost" | "paid" | "deletedAt" | "tgThreadId" | "moneyAt" | "returnedAt" | "track" | "trackAt">;
 
 export async function insertOrder(o: NewOrder): Promise<void> {
   const { error } = await db().from("crm_orders").insert(orderToRow(o));
@@ -42,7 +43,7 @@ export async function insertOrder(o: NewOrder): Promise<void> {
 }
 
 export async function getOrder(code: string): Promise<CrmOrder | null> {
-  const { data, error } = await db().from("crm_orders").select(ORDER_SELECT).eq("code", code).maybeSingle();
+  const { data, error } = await db().from("crm_orders").select(ORDER_SELECT).eq("crm_history.action", "field").eq("code", code).maybeSingle();
   if (error) fail("get", error);
   return data ? rowToOrder(withCount(data)) : null;
 }
@@ -51,7 +52,7 @@ const PAGE = 1000; // больше Supabase за один запрос не от
 
 /** Доска: все незавершённые, завершённые за doneDays (без doneDays — все) и отправленные почтой без оплаты — за любой срок. С поиском — по всем заказам, без ограничения по сроку. */
 export async function listOrders(opts: { doneDays?: number; q?: string }): Promise<CrmOrder[]> {
-  let query = db().from("crm_orders").select(ORDER_SELECT).is("deleted_at", null).order("created_at", { ascending: false }).order("code");
+  let query = db().from("crm_orders").select(ORDER_SELECT).eq("crm_history.action", "field").is("deleted_at", null).order("created_at", { ascending: false }).order("code");
   const q = (opts.q ?? "").replace(/[^\p{L}\p{N}\s+]/gu, "").trim().slice(0, 40);
   if (q) {
     // Трек-код ищем и без пробелов: в SMS почты его могут написать «RR 123 456 789 MD». Значения в кавычках: в них бывают пробелы.

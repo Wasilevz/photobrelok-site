@@ -64,6 +64,8 @@ export type CrmOrder = {
   deletedAt: string | null;
   /** Трек-код посылки (Poșta Moldovei / Nova Poshta): по нему узнаём заказ из SMS почты об оплате. */
   track: string | null;
+  /** Когда вписали трек-код — это и есть дата отправки. Не колонка: берётся из истории заказа (trackFilledAt). */
+  trackAt: string | null;
 };
 
 export function columnOf(o: Pick<CrmOrder, "stage" | "method">): Column {
@@ -146,15 +148,30 @@ export function dropPatch(o: CrmOrder, to: BoardColumn): { ok: true; patch: Orde
 /** Через сколько дней после отправки ожидание денег считается долгим (утренняя сводка и доска). */
 export const MONEY_WAIT_DAYS = 10;
 
-/** Сколько дней назад посылка отправлена (по календарю Кишинёва). */
-export function daysSinceSent(o: Pick<CrmOrder, "stageChangedAt">, now: Date): number {
-  const utc = (day: string) => Date.parse(`${day}T00:00:00Z`);
-  return Math.max(0, Math.round((utc(chisinauToday(now)) - utc(chisinauToday(new Date(o.stageChangedAt)))) / 86400_000));
+/**
+ * Когда трек-код появился у заказа — по записям истории. Исправление кода (опечатка) дату не сдвигает,
+ * а вот стёрли и вписали заново — считаем с последнего заполнения.
+ */
+export function trackFilledAt(history: { action?: unknown; details?: unknown; created_at?: unknown }[]): string | null {
+  let at: string | null = null;
+  for (const h of history) {
+    const change = (h.details as { track?: unknown } | null)?.track;
+    if (h.action !== "field" || !Array.isArray(change) || change[0] || !change[1] || typeof h.created_at !== "string") continue;
+    if (at === null || Date.parse(h.created_at) > Date.parse(at)) at = h.created_at;
+  }
+  return at;
 }
 
-/** Ждём деньги: сверху те, что отправлены раньше всех. */
+/** Сколько дней прошло с этого момента (по календарю Кишинёва). */
+export function daysSince(iso: string, now: Date): number {
+  const utc = (day: string) => Date.parse(`${day}T00:00:00Z`);
+  return Math.max(0, Math.round((utc(chisinauToday(now)) - utc(chisinauToday(new Date(iso)))) / 86400_000));
+}
+
+/** Ждём деньги: сверху те, что отправлены раньше всех; без трек-кода (дата отправки неизвестна) — в конце. */
 export function sortUnpaid(list: CrmOrder[]): CrmOrder[] {
-  return [...list].sort((a, b) => Date.parse(a.stageChangedAt) - Date.parse(b.stageChangedAt));
+  const key = (o: CrmOrder) => (o.trackAt ? Date.parse(o.trackAt) : Number.MAX_SAFE_INTEGER);
+  return [...list].sort((a, b) => key(a) - key(b) || Date.parse(a.stageChangedAt) - Date.parse(b.stageChangedAt));
 }
 
 /** Себестоимость единиц, задаётся в отчётах (crm_settings). */
@@ -358,6 +375,9 @@ export function applyPatch(current: CrmOrder, patch: OrderPatch, now: Date): Pat
     }
   }
 
+  if (!next.track) next.trackAt = null;
+  else if (!current.track) next.trackAt = at;
+
   const tracked: (keyof CrmOrder)[] = [...PATCH_KEYS, "moneyAt", "returnedAt"];
   const changed = tracked.filter((k) => next[k] !== current[k]);
   if (next.stage !== current.stage) next.stageChangedAt = at;
@@ -394,6 +414,7 @@ export function rowToOrder(row: Record<string, unknown>): CrmOrder {
   o.lang = o.lang === "ro" ? "ro" : "ru";
   o.tgChatId = o.tgChatId === null ? null : Number(o.tgChatId);
   o.commentsCount = typeof row.comments_count === "number" ? row.comments_count : 0;
+  o.trackAt = o.track && Array.isArray(row.crm_history) ? trackFilledAt(row.crm_history) : null;
   return o as CrmOrder;
 }
 

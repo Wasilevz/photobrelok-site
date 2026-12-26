@@ -43,7 +43,7 @@ export function morningSummary(orders: CrmOrder[], now: Date): string {
   const soon = open.filter((o) => deadline(o) === tomorrow);
   const waitSince = addDays(today, -MONEY_WAIT_DAYS);
   const money = orders.filter(
-    (o) => o.stage === "done" && !o.deletedAt && isPostMethod(o.method) && moneyState(o) === "pending" && chisinauToday(new Date(o.stageChangedAt)) <= waitSince,
+    (o) => o.stage === "done" && !o.deletedAt && isPostMethod(o.method) && moneyState(o) === "pending" && chisinauToday(new Date(o.trackAt ?? o.stageChangedAt)) <= waitSince,
   );
 
   const body = [
@@ -54,7 +54,7 @@ export function morningSummary(orders: CrmOrder[], now: Date): string {
     ...section("🏪 Выдать сегодня", giveToday, (o) => line(o)),
     ...section("📦 Отправить сегодня", shipToday, (o) => line(o, receive(o))),
     ...section("📅 Завтра", soon, (o) => line(o, receive(o))),
-    ...section(`💰 Ждём деньги с почты больше ${MONEY_WAIT_DAYS} дней`, money, (o) => `• #${o.code} ${o.name} · отправлен ${day(chisinauToday(new Date(o.stageChangedAt)))}${o.track ? ` · трек ${o.track}` : ""}`),
+    ...section(`💰 Ждём деньги с почты больше ${MONEY_WAIT_DAYS} дней`, money, (o) => `• #${o.code} ${o.name} · ${o.trackAt ? "отправлен" : "завершён"} ${day(chisinauToday(new Date(o.trackAt ?? o.stageChangedAt)))} · ${o.track ? `трек ${o.track}` : "трек-код не указан"}`),
   ];
   const header = `☀️ Доброе утро! Заказы на ${day(today)}`;
   return body.length > 0 ? [header, ...body].join("\n") : `${header}\n\nНа сегодня и завтра сроков нет 👍`;
