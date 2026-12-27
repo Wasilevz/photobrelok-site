@@ -102,7 +102,7 @@ test("patch errors", () => {
   assert.equal(err({ method: "posta" }), "Для почты нужны: индекс, город, район");
   assert.equal(err({ method: "novapost" }), "Для Nova Poshta нужен номер отделения");
   assert.equal(err({ method: "taxi" }), "Для такси нужен адрес");
-  assert.equal(err({ urgent: true, method: "posta", postalCode: "2001", city: "Кишинёв", district: "Кишинёв" }), "Срочно — только самовывоз или такси");
+  assert.equal(err({ urgent: true, method: "posta", postalCode: "2001", city: "Кишинёв", district: "Кишинёв" }), "Срочно — только самовывоз, курьер или такси");
   assert.equal(err({ qty: 0 }), "Количество — от 1 до 20");
   assert.equal(err({ qty: 21 }), "Количество — от 1 до 20");
   assert.equal(err({ name: "  " }), "Имя не может быть пустым");
@@ -317,4 +317,20 @@ test("дата отправки — когда вписали трек-код; �
 
   const row = { ...orderToRow(order({ ...post, track: "RR1" })), crm_history: [h(3, [null, "RR1"])] };
   assert.equal(rowToOrder(row).trackAt, at(3));
+});
+
+test("курьер: в базе — taxi с меткой, в CRM — отдельный способ; +100 лей к сумме", () => {
+  const o = order({ method: "courier", address: "Колумна 5", flags: ["honeypot"] });
+  const row = orderToRow(o);
+  assert.equal(row.method, "taxi");
+  assert.deepEqual(row.flags, ["honeypot", "courier"]);
+  const back = rowToOrder(row);
+  assert.equal(back.method, "courier");
+  assert.deepEqual(back.flags, ["honeypot"]);
+  assert.equal(rowToOrder({ code: "X", method: "taxi", flags: [] }).method, "taxi");
+  assert.equal(amountDue(o), 350);
+  assert.equal(columnOf({ stage: "ready", method: "courier" }), "pickup");
+  const toTaxi = applyPatch(o, { method: "taxi" }, now);
+  assert.ok(toTaxi.ok && toTaxi.next.address === "Колумна 5");
+  assert.equal((applyPatch(order(), { method: "courier" }, now) as { error: string }).error, "Для курьера нужен адрес");
 });

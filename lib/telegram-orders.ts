@@ -7,7 +7,7 @@ export { type DeliveryMethod, buildDeliveryText, cleanText } from "./order-field
 
 type Stage = "work" | "pickup" | "ship" | "done";
 
-const DELIVERY_METHODS: DeliveryMethod[] = ["pickup", "posta", "novapost", "taxi", "later"];
+const DELIVERY_METHODS: DeliveryMethod[] = ["pickup", "courier", "posta", "novapost", "taxi", "later"];
 
 export function isDeliveryMethod(value: unknown): value is DeliveryMethod {
   return DELIVERY_METHODS.includes(value as DeliveryMethod);

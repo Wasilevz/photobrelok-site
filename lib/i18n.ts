@@ -1,5 +1,5 @@
 export type Locale = "ru" | "ro";
-export type DeliveryMethod = "posta" | "novapost" | "pickup" | "taxi" | "later";
+export type DeliveryMethod = "posta" | "novapost" | "pickup" | "courier" | "taxi" | "later";
 
 export interface Dict {
   meta: {
@@ -50,10 +50,10 @@ export interface Dict {
     phoneError: string;
     nameError: string;
     phoneRequired: string;
-    phoneHint: string;
     unsavedConfirm: string;
     secondLabel: string;
     secondHint: string;
+    secondPrice: string;
     submitting: string;
     submit: string;
     close: string;
@@ -67,6 +67,9 @@ export interface Dict {
       pickupPrice: string;
       pickupAddress: string;
       pickupHours: string;
+      courier: string;
+      courierPrice: string;
+      courierAddressLabel: string;
       later: string;
       laterHint: string;
       postalCodeLabel: string;
@@ -86,16 +89,18 @@ export interface Dict {
     };
     when: {
       pickupTitle: string;
+      courierTitle: string;
       postTitle: string;
       postHint: string;
-      dayAfter: string;
       otherDate: string;
       otherDateLabel: string;
-      urgent: string;
-      urgentHint: (day: string) => string;
+      urgent: (day: string) => string;
+      urgentPrice: string;
+      urgentHint: string;
       howTitle: string;
       howSelf: string;
       howTaxi: string;
+      howTaxiHint: string;
       addressLabel: string;
       addressPlaceholder: string;
       chooseDate: string;
@@ -197,9 +202,9 @@ export const translations: Record<Locale, Dict> = {
       acceptAll: (n: number) => `Добавить все сразу (${n}), по центру`,
     },
     orderModal: {
-      title: "Куда прислать бесплатный макет?",
+      title: "Куда прислать макет?",
       subtitle:
-        "Оставьте имя и телефон — подготовим макет за 24 часа. Платить сейчас ничего не нужно",
+        "Бесплатно, за 24 часа. Сейчас платить не нужно",
       nameLabel: "Ваше имя",
       namePlaceholder: "Анна",
       phoneLabel: "Номер телефона",
@@ -207,10 +212,10 @@ export const translations: Record<Locale, Dict> = {
       phoneError: "Проверьте номер: нужно 8–15 цифр, например 60 123 456",
       nameError: "Введите имя, чтобы мы знали, как к вам обращаться",
       phoneRequired: "Введите телефон, мы свяжемся по поводу макета",
-      phoneHint: "8 цифр после +373, например 69 123 456",
       unsavedConfirm: "Закрыть форму? Введённые данные будут потеряны.",
-      secondLabel: "Добавить второй такой же брелок — +150 лей (−40%)",
-      secondHint: "С теми же фото. Доставка одна на весь заказ.",
+      secondLabel: "Второй такой же брелок",
+      secondHint: "С теми же фото, доставка одна",
+      secondPrice: "+150 лей",
       submitting: "Отправка...",
       submit: "Получить бесплатный макет",
       close: "Закрыть",
@@ -224,35 +229,40 @@ export const translations: Record<Locale, Dict> = {
         pickupPrice: "Бесплатно",
         pickupAddress: "ул. A. Bernardazzi 64, Кишинёв",
         pickupHours: "Ежедневно с 12:00 до 21:00",
+        courier: "Курьер PHOTOBRELOK",
+        courierPrice: "100 лей · Кишинёв",
+        courierAddressLabel: "Адрес доставки в Кишинёве",
         later: "Уточню позже",
         laterHint: "Способ получения согласуем после макета — без обязательств",
         postalCodeLabel: "Почтовый индекс",
         postalCodePlaceholder: "2001",
-        surnameLabel: "Фамилия (нужна для почты)",
+        surnameLabel: "Фамилия",
         surnamePlaceholder: "Гергич",
-        streetLabel: "Улица (если есть)",
-        streetPlaceholder: "ул. Штефан чел Маре, 10",
+        streetLabel: "Улица, если есть",
+        streetPlaceholder: "Пушкина, 10",
         cityLabel: "Город или село",
-        cityPlaceholder: "Например, Кишинёв",
+        cityPlaceholder: "Бельцы",
         districtLabel: "Район",
         districtPlaceholder: "Например, Единецкий",
-        branchLabel: "Номер отделения Nova Poshta",
-        branchPlaceholder: "Например, 25",
+        branchLabel: "Номер отделения",
+        branchPlaceholder: "25",
         fieldRequired: "Заполните это поле",
         chooseMethod: "Выберите способ получения",
       },
       when: {
         pickupTitle: "Когда заберёте?",
+        courierTitle: "Когда привезти?",
         postTitle: "К какой дате хотите получить?",
-        postHint: "Изготовим и отправим за 1–2 рабочих дня, почта идёт до 3 дней",
-        dayAfter: "Послезавтра",
-        otherDate: "Другая дата 📅",
+        postHint: "Отправим за 1–2 рабочих дня, в пути до 3 дней",
+        otherDate: "Другая",
         otherDateLabel: "Выберите дату",
-        urgent: "⚡ Срочно — готово в течение 24 часов, +100 лей",
-        urgentHint: (day) => `Нужен на завтра, ${day}? Подтвердим в чате, успеваем ли`,
+        urgent: (day) => `⚡ Срочно, на завтра (${day.replace(" ", "\u00a0")})`,
+        urgentPrice: "+100 лей",
+        urgentHint: "Готово за 24 часа. Успеем ли, подтвердим в чате",
         howTitle: "Как получите?",
-        howSelf: "Заберу сам — Bernardazzi 64",
-        howTaxi: "Такси по Кишинёву — оплачиваете водителю",
+        howSelf: "Самовывоз",
+        howTaxi: "Такси по Кишинёву",
+        howTaxiHint: "Оплата водителю",
         addressLabel: "Адрес",
         addressPlaceholder: "ул. Колумна 5, кв. 12",
         chooseDate: "Выберите дату",
@@ -262,12 +272,12 @@ export const translations: Record<Locale, Dict> = {
       },
       consent: {
         dataLabel:
-          "Согласен(на) на обработку персональных данных (имя, телефон, адрес) для оформления и выполнения заказа",
+          "Согласен(на) на обработку имени, телефона и адреса для выполнения заказа.",
         dataLink: "Политика конфиденциальности",
         photoNote:
-          "Отправляя заказ, вы подтверждаете, что имеете право использовать эти фото и люди на них не против.",
-        marketingLabel: "Хочу получать новости и специальные предложения",
-        requiredHint: "Отметьте согласия, чтобы оформить заказ",
+          "Отправляя заказ, вы подтверждаете, что можете использовать эти фото и люди на них не против.",
+        marketingLabel: "Хочу получать новости и спецпредложения",
+        requiredHint: "Отметьте согласие, чтобы оформить заказ",
       },
     },
     errors: {
@@ -358,9 +368,9 @@ export const translations: Record<Locale, Dict> = {
       acceptAll: (n: number) => `Adaugă-le pe toate (${n}), centrate`,
     },
     orderModal: {
-      title: "Unde îți trimitem macheta gratuită?",
+      title: "Unde trimitem macheta?",
       subtitle:
-        "Lasă numele și telefonul — pregătim macheta în 24 de ore. Nu plătești nimic acum",
+        "Gratuit, în 24 de ore. Acum nu plătești nimic",
       nameLabel: "Numele tău",
       namePlaceholder: "Ana",
       phoneLabel: "Număr de telefon",
@@ -368,10 +378,10 @@ export const translations: Record<Locale, Dict> = {
       phoneError: "Verifică numărul: 8–15 cifre, de exemplu 069 123 456",
       nameError: "Introdu numele, ca să știm cum să ne adresăm",
       phoneRequired: "Introdu telefonul, te contactăm pentru machetă",
-      phoneHint: "8 cifre după +373, de exemplu 69 123 456",
       unsavedConfirm: "Închizi formularul? Datele introduse se vor pierde.",
-      secondLabel: "Adaugă al doilea breloc identic — +150 lei (−40%)",
-      secondHint: "Cu aceleași poze. Livrarea e una singură pentru toată comanda.",
+      secondLabel: "Al doilea breloc identic",
+      secondHint: "Aceleași poze, o livrare",
+      secondPrice: "+150 lei",
       submitting: "Se trimite...",
       submit: "Primește macheta gratuită",
       close: "Închide",
@@ -385,35 +395,40 @@ export const translations: Record<Locale, Dict> = {
         pickupPrice: "Gratuit",
         pickupAddress: "str. A. Bernardazzi 64, Chișinău",
         pickupHours: "Zilnic, 12:00–21:00",
+        courier: "Curier PHOTOBRELOK",
+        courierPrice: "100 lei · Chișinău",
+        courierAddressLabel: "Adresa de livrare din Chișinău",
         later: "Spun mai târziu",
         laterHint: "Metoda o stabilim după machetă — fără obligații",
         postalCodeLabel: "Cod poștal",
         postalCodePlaceholder: "2001",
-        surnameLabel: "Numele de familie (necesar pentru poștă)",
+        surnameLabel: "Nume de familie",
         surnamePlaceholder: "Popescu",
-        streetLabel: "Stradă (dacă există)",
-        streetPlaceholder: "str. Ștefan cel Mare, 10",
+        streetLabel: "Strada, dacă există",
+        streetPlaceholder: "Pușkin, 10",
         cityLabel: "Oraș sau sat",
-        cityPlaceholder: "De exemplu, Chișinău",
+        cityPlaceholder: "Bălți",
         districtLabel: "Raion",
         districtPlaceholder: "De exemplu, Edineț",
-        branchLabel: "Numărul filialei Nova Poshta",
-        branchPlaceholder: "De exemplu, 25",
+        branchLabel: "Numărul filialei",
+        branchPlaceholder: "25",
         fieldRequired: "Completează acest câmp",
         chooseMethod: "Alege metoda de livrare",
       },
       when: {
         pickupTitle: "Când ridici?",
+        courierTitle: "Când să-l aducem?",
         postTitle: "Până când vrei să primești?",
-        postHint: "Facem și expediem în 1–2 zile lucrătoare, poșta merge până la 3 zile",
-        dayAfter: "Poimâine",
-        otherDate: "Altă dată 📅",
+        postHint: "Expediem în 1–2 zile lucrătoare, ajunge în max. 3 zile",
+        otherDate: "Alta",
         otherDateLabel: "Alege data",
-        urgent: "⚡ Urgent — gata în 24 de ore, +100 lei",
-        urgentHint: (day) => `Ai nevoie mâine, ${day}? Confirmăm în chat dacă reușim`,
+        urgent: (day) => `⚡ Urgent, mâine (${day.replace(" ", "\u00a0")})`,
+        urgentPrice: "+100 lei",
+        urgentHint: "În 24 de ore. Confirmăm în chat dacă reușim",
         howTitle: "Cum primești?",
-        howSelf: "Ridic eu — Bernardazzi 64",
-        howTaxi: "Taxi prin Chișinău — plătești șoferului",
+        howSelf: "Ridic eu",
+        howTaxi: "Taxi prin Chișinău",
+        howTaxiHint: "Plătești șoferului",
         addressLabel: "Adresa",
         addressPlaceholder: "str. Columna 5, ap. 12",
         chooseDate: "Alege data",
@@ -423,12 +438,12 @@ export const translations: Record<Locale, Dict> = {
       },
       consent: {
         dataLabel:
-          "Sunt de acord cu prelucrarea datelor cu caracter personal (nume, telefon, adresă) pentru întocmirea și executarea comenzii",
+          "Sunt de acord cu prelucrarea numelui, telefonului și adresei pentru executarea comenzii.",
         dataLink: "Politica de confidențialitate",
         photoNote:
           "Trimițând comanda, confirmi că ai dreptul să folosești aceste poze și că persoanele din ele sunt de acord.",
-        marketingLabel: "Vreau să primesc noutăți și oferte speciale",
-        requiredHint: "Bifează acordurile pentru a plasa comanda",
+        marketingLabel: "Vreau noutăți și oferte speciale",
+        requiredHint: "Bifează acordul pentru a plasa comanda",
       },
     },
     errors: {

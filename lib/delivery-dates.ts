@@ -3,7 +3,7 @@
 // переход на летнее/зимнее время дни не сдвигает.
 // Модуль без локальных импортов: его используют форма, API и тесты (node --test).
 
-export type DateMethod = "pickup" | "taxi" | "posta" | "novapost" | "later";
+export type DateMethod = "pickup" | "courier" | "taxi" | "posta" | "novapost" | "later";
 
 const TZ = "Europe/Chisinau";
 const URGENT_CLOSE_MINUTES = 18 * 60; // срочные заказы принимаем до 18:00

@@ -8,4 +8,7 @@ declare module "lucide-react" {
   export const ArrowRight: LucideIcon;
   export const Sparkles: LucideIcon;
   export const Timer: LucideIcon;
+  export const CalendarDays: LucideIcon;
+  export const Clock: LucideIcon;
+  export const MapPin: LucideIcon;
 }

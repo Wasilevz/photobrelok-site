@@ -3,6 +3,7 @@ import { formatDay } from "@/lib/delivery-dates";
 
 export const METHOD_LABEL: Record<DeliveryMethod, string> = {
   pickup: "🏪 Самовывоз",
+  courier: "🛵 Курьер PHOTOBRELOK",
   posta: "📮 Poșta Moldovei",
   novapost: "📦 Nova Poshta",
   taxi: "🚕 Такси",

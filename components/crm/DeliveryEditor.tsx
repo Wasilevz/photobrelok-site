@@ -2,11 +2,11 @@
 
 // Доставка: сначала способ кнопками, потом только поля этого способа (как в форме на сайте).
 import { useState } from "react";
-import type { DeliveryMethod } from "@/lib/order-fields";
+import { type DeliveryMethod, isCityDelivery } from "@/lib/order-fields";
 import type { CrmOrder, OrderPatch } from "@/lib/crm/model";
 import { METHOD_LABEL } from "./format";
 
-const METHODS: DeliveryMethod[] = ["pickup", "posta", "novapost", "taxi", "later"];
+const METHODS: DeliveryMethod[] = ["pickup", "courier", "posta", "novapost", "taxi", "later"];
 
 const input =
   "w-full min-h-[44px] rounded-lg border border-[#D9D0BF] bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-[#191715]";
@@ -34,8 +34,8 @@ export default function DeliveryEditor({
     const patch: OrderPatch = { method };
     if (method === "posta") Object.assign(patch, { postalCode, city, district, street });
     if (method === "novapost") Object.assign(patch, { city, branch });
-    if (method === "taxi") patch.address = address;
-    if (method !== "pickup" && method !== "taxi" && order.urgent) patch.urgent = false;
+    if (isCityDelivery(method)) patch.address = address;
+    if (method !== "pickup" && !isCityDelivery(method) && order.urgent) patch.urgent = false;
     const done = await onSave(patch);
     setSaving(false);
     if (done) onCancel();
@@ -52,7 +52,7 @@ export default function DeliveryEditor({
             aria-pressed={method === m}
             className={`min-h-[44px] rounded-xl border-2 px-2 text-sm font-medium ${
               method === m ? "border-[#191715] bg-[#FFC400]/40" : "border-[#D9D0BF] bg-white"
-            } ${m === "later" ? "col-span-2" : ""}`}
+            }`}
           >
             {METHOD_LABEL[m]}
           </button>
@@ -91,7 +91,7 @@ export default function DeliveryEditor({
           </label>
         </div>
       )}
-      {method === "taxi" && (
+      {isCityDelivery(method) && (
         <label className="text-xs text-[#5C564E]">
           Адрес по Кишинёву
           <input className={input} value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" />

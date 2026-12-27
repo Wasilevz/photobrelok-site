@@ -41,6 +41,9 @@ export const landingCopy = {
     deliveryPickup: "Самовывоз",
     deliveryPickupPlace: "Кишинёв, ул. Alexander Bernardazzi, 64 · ежедневно 12:00–21:00",
     deliveryPickupPrice: "Бесплатно",
+    deliveryCourier: "Курьер PHOTOBRELOK",
+    deliveryCourierNote: "По Кишинёву, до двери · оплата при получении",
+    deliveryCourierPrice: "100 лей",
     deliveryPosta: "Poșta Moldovei",
     deliveryPostaNote: "2–4 дня · оплата при получении",
     deliveryPostaPrice: "30 лей",
@@ -75,7 +78,7 @@ export const landingCopy = {
     tipsTitle: "Какие кадры взять?",
     tipsLead: "Кадр на плёнке маленький, поэтому лучше всего смотрятся крупные лица и простой фон.",
     urgentTitle: "Нужно на завтра?",
-    urgentText: "Срочный заказ — плюс 100 лей, готово в течение 24 часов: оформите до 18:00, потом заберите сами или вызовите такси по Кишинёву. Успеваем ли, подтвердим в чате.",
+    urgentText: "Срочный заказ — плюс 100 лей, готово в течение 24 часов: оформите до 18:00, потом заберите сами, закажите нашего курьера или вызовите такси по Кишинёву. Успеваем ли, подтвердим в чате.",
     factsText: "Ваши фото используем только для этого заказа. Плёнка выдерживает не менее 1000 сворачиваний.",
     chatTitle: "Остались вопросы? Напишите нам",
     footerAddress: "ул. Alexander Bernardazzi, 64, Кишинёв",
@@ -120,6 +123,9 @@ export const landingCopy = {
     deliveryPickup: "Ridicare personală",
     deliveryPickupPlace: "Chișinău, str. Alexander Bernardazzi 64 · zilnic 12:00–21:00",
     deliveryPickupPrice: "Gratuit",
+    deliveryCourier: "Curier PHOTOBRELOK",
+    deliveryCourierNote: "Prin Chișinău, la ușă · plata la primire",
+    deliveryCourierPrice: "100 lei",
     deliveryPosta: "Poșta Moldovei",
     deliveryPostaNote: "2–4 zile · plata la primire",
     deliveryPostaPrice: "30 lei",
@@ -154,7 +160,7 @@ export const landingCopy = {
     tipsTitle: "Ce cadre să alegi?",
     tipsLead: "Cadrul de pe film e mic, așa că cel mai bine arată fețele apropiate și fundalul simplu.",
     urgentTitle: "Ai nevoie mâine?",
-    urgentText: "Comanda urgentă costă 100 lei în plus și e gata în 24 de ore: comandă până la 18:00, apoi îl ridici tu sau chemi un taxi prin Chișinău. Confirmăm în chat dacă reușim.",
+    urgentText: "Comanda urgentă costă 100 lei în plus și e gata în 24 de ore: comandă până la 18:00, apoi îl ridici tu, comanzi curierul nostru sau chemi un taxi prin Chișinău. Confirmăm în chat dacă reușim.",
     factsText: "Folosim pozele tale doar pentru această comandă. Filmul rezistă la cel puțin 1000 de rulări.",
     chatTitle: "Ai întrebări? Scrie-ne",
     footerAddress: "str. Alexander Bernardazzi 64, Chișinău",
@@ -193,7 +199,7 @@ export const faqCopy = {
     },
     {
       q: "Как получить брелок и сколько это стоит?",
-      a: "Самовывоз в центре Кишинёва (ул. Alexander Bernardazzi, 64) — бесплатно. Poșta Moldovei — 30 лей, 2–4 дня. Nova Poshta — 60 лей, 2–3 дня. Оплата при получении, без предоплат.",
+      a: "Самовывоз в центре Кишинёва (ул. Alexander Bernardazzi, 64) — бесплатно. Курьер PHOTOBRELOK по Кишинёву — 100 лей. Poșta Moldovei — 30 лей, 2–4 дня. Nova Poshta — 60 лей, 2–3 дня. Оплата при получении, без предоплат.",
     },
     {
       q: "Как пользоваться брелком?",
@@ -201,7 +207,7 @@ export const faqCopy = {
     },
     {
       q: "Можно ли получить брелок завтра?",
-      a: "Да, в Кишинёве: срочный заказ готов в течение 24 часов и стоит на 100 лей дороже. Оформите его до 18:00, а потом заберите сами или вызовите такси. Успеваем ли, подтвердим в чате.",
+      a: "Да, в Кишинёве: срочный заказ готов в течение 24 часов и стоит на 100 лей дороже. Оформите его до 18:00, а потом заберите сами, закажите нашего курьера или вызовите такси. Успеваем ли, подтвердим в чате.",
     },
   ],
   ro: [
@@ -235,7 +241,7 @@ export const faqCopy = {
     },
     {
       q: "Cum primesc brelocul și cât costă?",
-      a: "Ridicare personală în centrul Chișinăului (str. Alexander Bernardazzi, 64) — gratuit. Poșta Moldovei — 30 lei, 2–4 zile. Nova Poshta — 60 lei, 2–3 zile. Plata la primire, fără avans.",
+      a: "Ridicare personală în centrul Chișinăului (str. Alexander Bernardazzi, 64) — gratuit. Curierul PHOTOBRELOK prin Chișinău — 100 lei. Poșta Moldovei — 30 lei, 2–4 zile. Nova Poshta — 60 lei, 2–3 zile. Plata la primire, fără avans.",
     },
     {
       q: "Cum folosești brelocul?",
@@ -243,7 +249,7 @@ export const faqCopy = {
     },
     {
       q: "Pot primi brelocul mâine?",
-      a: "Da, în Chișinău: comanda urgentă e gata în 24 de ore și costă cu 100 lei mai mult. Comandă până la 18:00, apoi ridică-l personal sau cheamă un taxi. Confirmăm în chat dacă reușim.",
+      a: "Da, în Chișinău: comanda urgentă e gata în 24 de ore și costă cu 100 lei mai mult. Comandă până la 18:00, apoi ridică-l personal, comandă curierul nostru sau cheamă un taxi. Confirmăm în chat dacă reușim.",
     },
   ],
 } as const;

@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { Clock, MapPin } from 'lucide-react';
 import { useLanguage } from "@/context/LanguageContext";
 import { DeliveryMethod } from "@/lib/i18n";
-import WantedDatePicker, { type WantedValue } from "@/components/WantedDatePicker";
-import { earliestDate } from "@/lib/delivery-dates";
+import WantedDatePicker, { type FormMethod, type WantedValue } from "@/components/WantedDatePicker";
+import { earliestDate, isPostMethod } from "@/lib/delivery-dates";
+import { cityKind } from "@/lib/md-districts";
 import { formatMdPhone, normalizeMdPhone } from "@/lib/phone";
 
 export interface DeliveryData {
@@ -37,11 +39,11 @@ interface OrderModalProps {
   onTelegramClick?: () => void;
 }
 
-type FieldKey = 'name' | 'phone' | 'surname' | 'postalCode' | 'city' | 'district' | 'novaPostBranch' | 'when' | 'taxiAddress' | 'consent';
+type FieldKey = 'name' | 'phone' | 'surname' | 'postalCode' | 'city' | 'district' | 'novaPostBranch' | 'courierAddress' | 'when' | 'taxiAddress' | 'consent';
 type Errors = Partial<Record<FieldKey, string>>;
 
 // Порядок совпадает с порядком полей на экране: фокус уходит на первое с ошибкой
-const FIELD_ORDER: FieldKey[] = ['name', 'phone', 'surname', 'postalCode', 'district', 'city', 'novaPostBranch', 'when', 'taxiAddress', 'consent'];
+const FIELD_ORDER: FieldKey[] = ['name', 'phone', 'surname', 'postalCode', 'city', 'district', 'novaPostBranch', 'courierAddress', 'when', 'taxiAddress', 'consent'];
 const FIELD_ID: Record<FieldKey, string> = {
   name: 'customer-name',
   phone: 'customer-phone',
@@ -51,6 +53,7 @@ const FIELD_ID: Record<FieldKey, string> = {
   city: 'city',
   novaPostBranch: 'novapost-branch',
   when: 'wanted-date',
+  courierAddress: 'courier-address',
   taxiAddress: 'taxi-address',
   consent: 'consent-data',
 };
@@ -59,6 +62,11 @@ const inputBase =
   'w-full bg-white border rounded-lg px-4 py-3 text-base text-[#191715] min-h-[48px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#191715]';
 const inputClass = (invalid: boolean) =>
   `${inputBase} ${invalid ? 'border-[#B42318] border-2' : 'border-[#D9D0BF]'}`;
+
+const fieldLabel = 'block text-[#3D3832] text-sm mb-1 p-0';
+const sectionTitle = 'block text-[#191715] text-base font-bold mb-2 p-0';
+const methodTileClass =
+  'px-3 py-2.5 rounded-xl border-2 transition-colors flex flex-col justify-between gap-1 min-w-0 min-h-[60px] cursor-pointer border-[#D9D0BF] bg-white hover:border-[#191715] has-[:checked]:border-[#191715] has-[:checked]:bg-[#FFC400]/35 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#191715]';
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -78,7 +86,7 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
   const [phone, setPhone] = useState('');
 
   // Самовывоз по умолчанию — форма не требует адреса, конверсия выше
-  const [method, setMethodState] = useState<'pickup' | 'posta' | 'novapost'>('pickup');
+  const [method, setMethodState] = useState<FormMethod>('pickup');
   const [surname, setSurname] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [street, setStreet] = useState('');
@@ -86,10 +94,10 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
   const [district, setDistrict] = useState('');
   const [novaPostBranch, setNovaPostBranch] = useState('');
 
-  // Желаемая дата; при срочном заказе — как получит: сам или такси
+  // Желаемая дата; при срочном самовывозе — как получит: сам или такси. Адрес общий у курьера и такси
   const [when, setWhen] = useState<WantedValue | null>(null);
   const [urgentHow, setUrgentHow] = useState<'self' | 'taxi'>('self');
-  const [taxiAddress, setTaxiAddress] = useState('');
+  const [address, setAddress] = useState('');
 
   const [dataConsent, setDataConsent] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
@@ -110,7 +118,7 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
   const isDirty =
     name.trim() !== '' || phone.trim() !== '' || surname !== '' || postalCode !== '' ||
     street !== '' || city !== '' || district !== '' || novaPostBranch !== '' ||
-    when !== null || taxiAddress !== '' ||
+    when !== null || address !== '' ||
     dataConsent || marketingConsent || second;
 
   // Закрытие: не во время отправки; если что-то введено — спрашиваем, чтобы не потерять данные
@@ -159,10 +167,10 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
 
   const w = dict.orderModal.when;
 
-  // Смена способа: срочность — только у самовывоза, дата не может стать раньше ближайшей для нового способа
-  const setMethod = (next: 'pickup' | 'posta' | 'novapost') => {
+  // Смена способа: срочность — у самовывоза и курьера, дата не может стать раньше ближайшей для нового способа
+  const setMethod = (next: FormMethod) => {
     setMethodState(next);
-    if (when && ((next !== 'pickup' && when.urgent) || (!when.urgent && when.date < earliestDate(next, new Date())))) {
+    if (when && ((isPostMethod(next) && when.urgent) || (!when.urgent && when.date < earliestDate(next, new Date())))) {
       setWhen(null);
     }
     if (next !== 'pickup') setUrgentHow('self');
@@ -178,6 +186,12 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
 
   const isTaxi = method === 'pickup' && !!when?.urgent && urgentHow === 'taxi';
 
+  // Райцентры и муниципии: район называется как город, отдельное поле не нужно. Для остальных поле появляется
+  // во время ввода города, а не после ухода с него: иначе форма сдвигается под пальцем и нажатие ниже теряется.
+  const kind = cityKind(city);
+  const isCenter = kind === 'center';
+  const showDistrict = kind === 'other' || (kind === 'maybe' && (district !== '' || !!errors.district));
+
   const validate = (): Errors => {
     const next: Errors = {};
     if (!name.trim()) next.name = dict.orderModal.nameError;
@@ -187,15 +201,16 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
       if (!surname.trim()) next.surname = d.fieldRequired;
       if (!postalCode.trim()) next.postalCode = d.fieldRequired;
       else if (!/^\d{4}$/.test(postalCode.trim())) next.postalCode = w.postalCodeError;
-      if (!district.trim()) next.district = d.fieldRequired;
       if (!city.trim()) next.city = d.fieldRequired;
+      else if (!isCenter && !district.trim()) next.district = d.fieldRequired;
     }
     if (method === 'novapost') {
       if (!city.trim()) next.city = d.fieldRequired;
       if (!novaPostBranch.trim()) next.novaPostBranch = d.fieldRequired;
     }
+    if (method === 'courier' && !address.trim()) next.courierAddress = d.fieldRequired;
     if (!when) next.when = w.chooseDate;
-    if (isTaxi && !taxiAddress.trim()) next.taxiAddress = d.fieldRequired;
+    if (isTaxi && !address.trim()) next.taxiAddress = d.fieldRequired;
     if (!dataConsent) next.consent = dict.orderModal.consent.requiredHint;
     return next;
   };
@@ -217,12 +232,14 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
 
     const delivery: DeliveryData =
       method === 'posta'
-        ? { method, surname: surname.trim(), postalCode: postalCode.trim(), street: street.trim(), city: city.trim(), district: district.trim() }
+        ? { method, surname: surname.trim(), postalCode: postalCode.trim(), street: street.trim(), city: city.trim(), district: (isCenter ? city : district).trim() }
         : method === 'novapost'
           ? { method, city: city.trim(), novaPostBranch: novaPostBranch.trim() }
-          : isTaxi
-            ? { method: 'taxi', address: taxiAddress.trim() }
-            : { method };
+          : method === 'courier'
+            ? { method, address: address.trim() }
+            : isTaxi
+              ? { method: 'taxi', address: address.trim() }
+              : { method };
 
     const fullName = method === 'posta' && surname.trim()
       ? `${name.trim()} ${surname.trim()}`
@@ -233,17 +250,13 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
     onSubmit({ name: fullName, phone: fullPhone, delivery, marketingConsent, second, website, wantedDate: when!.date, urgent: when!.urgent });
   };
 
-  const methodCardClass =
-    'w-full text-left px-3 py-3 rounded-xl border-2 transition-colors flex items-center justify-between gap-2 min-w-0 min-h-[48px] cursor-pointer border-[#D9D0BF] bg-white hover:border-[#191715] has-[:checked]:border-[#191715] has-[:checked]:bg-[#FFC400]/35 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#191715]';
-
   const smallInput = (key: FieldKey) => inputClass(!!errors[key]);
-  const describedBy = (key: FieldKey, hintId?: string) =>
-    [errors[key] ? `${FIELD_ID[key]}-err` : null, hintId ?? null].filter(Boolean).join(' ') || undefined;
+  const describedBy = (key: FieldKey) => (errors[key] ? `${FIELD_ID[key]}-err` : undefined);
 
   // Одно поле на оба способа почты: введённый город не теряется при переключении
   const cityField = (
     <div>
-      <label htmlFor="city" className="block text-[#5C564E] text-sm mb-1">{d.cityLabel}</label>
+      <label htmlFor="city" className={fieldLabel}>{d.cityLabel}</label>
       <input
         id="city"
         name="f_ct"
@@ -261,6 +274,35 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
       <FieldError id="city-err" message={errors.city} />
     </div>
   );
+
+  const addressField = (key: 'courierAddress' | 'taxiAddress', label: string) => (
+    <div>
+      <label htmlFor={FIELD_ID[key]} className={fieldLabel}>{label}</label>
+      <input
+        id={FIELD_ID[key]}
+        name="f_ta"
+        autoComplete="off"
+        enterKeyHint="done"
+        type="text"
+        required
+        maxLength={150}
+        value={address}
+        onChange={(e) => { setAddress(e.target.value); clearError(key); }}
+        aria-invalid={!!errors[key]}
+        aria-describedby={describedBy(key)}
+        placeholder={w.addressPlaceholder}
+        className={smallInput(key)}
+      />
+      <FieldError id={`${FIELD_ID[key]}-err`} message={errors[key]} />
+    </div>
+  );
+
+  const methods: { value: FormMethod; label: string; price: string }[] = [
+    { value: 'pickup', label: d.pickup, price: d.pickupPrice },
+    { value: 'courier', label: d.courier, price: d.courierPrice },
+    { value: 'posta', label: d.posta, price: d.postaPrice },
+    { value: 'novapost', label: d.novapost, price: d.novapostPrice },
+  ];
 
   const progressText =
     uploadProgress?.stage === 'finishing'
@@ -286,19 +328,19 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
         <span aria-hidden="true">✕</span>
       </button>
 
-      <h2 id="order-modal-title" tabIndex={-1} className="text-2xl font-bold text-[#191715] mb-2 pr-10 outline-none">{dict.orderModal.title}</h2>
-      <p className="text-[#5C564E] mb-6 text-sm">{dict.orderModal.subtitle}</p>
+      <h2 id="order-modal-title" tabIndex={-1} className="text-[1.35rem] leading-tight font-bold text-[#191715] mb-1 pr-10 outline-none">{dict.orderModal.title}</h2>
+      <p className="text-[#5C564E] mb-5 text-sm">{dict.orderModal.subtitle}</p>
 
       {/* noValidate: все проверки и тексты ошибок — наши, на языке интерфейса */}
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
         {/* Honeypot от ботов: скрыт от людей, скринридеров и автозаполнения */}
         <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
           {/* Имя поля без смысла для автозаполнения: «website» браузеры заполняли у живых клиентов */}
           <input type="text" name="hp_x7q" id="hp_x7q" tabIndex={-1} autoComplete="new-password" data-lpignore="true" data-1p-ignore value={website} onChange={(e) => setWebsite(e.target.value)} />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="customer-name" className="block text-[#3D3832] text-sm mb-1">{dict.orderModal.nameLabel}</label>
+            <label htmlFor="customer-name" className={fieldLabel}>{dict.orderModal.nameLabel}</label>
             <input
               id="customer-name"
               name="f_cn"
@@ -318,237 +360,223 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
           </div>
 
           <div>
-            <label htmlFor="customer-phone" className="block text-[#3D3832] text-sm mb-1">{dict.orderModal.phoneLabel}</label>
+            <label htmlFor="customer-phone" className={fieldLabel}>{dict.orderModal.phoneLabel}</label>
             <div className="flex items-stretch">
-            <span aria-hidden="true" className="flex items-center px-3 rounded-l-lg border border-r-0 border-[#D9D0BF] bg-[#F5F1E8] text-base text-[#3D3832] font-medium">+373</span>
-            <input
-              id="customer-phone"
-              name="f_cp"
-              autoComplete="off"
-              inputMode="tel"
-              enterKeyHint="next"
-              type="tel"
-              required
-              maxLength={20}
-              value={phone}
-              onChange={(e) => { setPhone(e.target.value); clearError('phone'); }}
-              onBlur={() => {
-                if (phone.trim()) setErrors((prev) => ({ ...prev, phone: phoneProblem(phone) }));
-              }}
-              aria-invalid={!!errors.phone}
-              aria-describedby={describedBy('phone', 'customer-phone-hint')}
-              aria-label={`${dict.orderModal.phoneLabel} +373`}
-              className={`${inputClass(!!errors.phone)} rounded-l-none`}
-              placeholder={dict.orderModal.phonePlaceholder}
-            />
+              <span aria-hidden="true" className="flex items-center px-3 rounded-l-lg border border-r-0 border-[#D9D0BF] bg-[#F5F1E8] text-base text-[#3D3832] font-medium">+373</span>
+              <input
+                id="customer-phone"
+                name="f_cp"
+                autoComplete="off"
+                inputMode="tel"
+                enterKeyHint="next"
+                type="tel"
+                required
+                maxLength={20}
+                value={phone}
+                onChange={(e) => { setPhone(e.target.value); clearError('phone'); }}
+                onBlur={() => {
+                  if (phone.trim()) setErrors((prev) => ({ ...prev, phone: phoneProblem(phone) }));
+                }}
+                aria-invalid={!!errors.phone}
+                aria-describedby={describedBy('phone')}
+                aria-label={`${dict.orderModal.phoneLabel} +373`}
+                className={`${inputClass(!!errors.phone)} rounded-l-none`}
+                placeholder={dict.orderModal.phonePlaceholder}
+              />
             </div>
-            <p id="customer-phone-hint" className="text-[#5C564E] text-xs mt-1">{dict.orderModal.phoneHint}</p>
             <FieldError id="customer-phone-err" message={errors.phone} />
           </div>
         </div>
 
-        {/* Способ получения: настоящие радиокнопки в fieldset */}
+        {/* Способ получения: настоящие радиокнопки в fieldset. Плитки стоят на месте, детали выбранного — всегда под ними */}
         <fieldset className="min-w-0 border-0 p-0 m-0">
-          <legend className="block text-[#3D3832] text-sm mb-2 p-0">{d.label}</legend>
-          <div className="flex flex-col gap-2 sm:grid sm:grid-cols-3 sm:gap-2">
-            <label className={`${methodCardClass} sm:col-start-1 sm:row-start-1`}>
-              <input type="radio" name="delivery-method" value="posta" checked={method === 'posta'} onChange={() => setMethod('posta')} className="sr-only" />
-              <span className="text-[#191715] font-medium text-sm">{d.posta}</span>
-              <span className="text-[#5C564E] text-xs text-right">{d.postaPrice}</span>
-            </label>
+          <legend className={sectionTitle}>{d.label}</legend>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {methods.map((m) => (
+              <label key={m.value} className={methodTileClass}>
+                <input type="radio" name="delivery-method" value={m.value} checked={method === m.value} onChange={() => setMethod(m.value)} className="sr-only" />
+                <span className="text-[#191715] font-semibold text-[0.9375rem] leading-tight">{m.label}</span>
+                <span className={`text-sm ${m.value === 'pickup' ? 'text-[#067647] font-semibold' : 'text-[#5C564E]'}`}>{m.price}</span>
+              </label>
+            ))}
+          </div>
 
-            {method === 'posta' && (
-              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 flex flex-col gap-3 sm:col-span-3 sm:row-start-2">
-                <div>
-                  <label htmlFor="surname" className="block text-[#5C564E] text-sm mb-1">{d.surnameLabel}</label>
+          {method === 'pickup' && (
+            <div className="pb-panel-in mt-3 rounded-xl bg-[#F5F1E8] px-4 py-3.5 flex flex-col gap-2.5 text-[#191715]">
+              <p className="flex items-start gap-2.5 text-[1.0625rem] font-bold leading-snug">
+                <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                {d.pickupAddress}
+              </p>
+              <p className="flex items-start gap-2.5 text-[1.0625rem] font-bold leading-snug">
+                <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                {d.pickupHours}
+              </p>
+            </div>
+          )}
+
+          {method === 'courier' && (
+            <div className="pb-panel-in mt-3">{addressField('courierAddress', d.courierAddressLabel)}</div>
+          )}
+
+          {method === 'posta' && (
+            <div className="pb-panel-in mt-3 grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="surname" className={fieldLabel}>{d.surnameLabel}</label>
+                <input
+                  id="surname"
+                  name="f_sn"
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  type="text"
+                  required
+                  value={surname}
+                  onChange={(e) => { setSurname(e.target.value); clearError('surname'); }}
+                  aria-invalid={!!errors.surname}
+                  aria-describedby={describedBy('surname')}
+                  placeholder={d.surnamePlaceholder}
+                  className={smallInput('surname')}
+                />
+                <FieldError id="surname-err" message={errors.surname} />
+              </div>
+              <div>
+                <label htmlFor="postal-code" className={fieldLabel}>{d.postalCodeLabel}</label>
+                <div className="flex items-stretch">
+                  <span aria-hidden="true" className="flex items-center px-2.5 rounded-l-lg border border-r-0 border-[#D9D0BF] bg-[#F5F1E8] text-base text-[#3D3832] font-medium">MD-</span>
                   <input
-                    id="surname"
-                    name="f_sn"
+                    id="postal-code"
+                    name="f_pc"
                     autoComplete="off"
+                    inputMode="numeric"
+                    maxLength={4}
                     enterKeyHint="next"
                     type="text"
                     required
-                    value={surname}
-                    onChange={(e) => { setSurname(e.target.value); clearError('surname'); }}
-                    aria-invalid={!!errors.surname}
-                    aria-describedby={describedBy('surname')}
-                    placeholder={d.surnamePlaceholder}
-                    className={smallInput('surname')}
+                    value={postalCode}
+                    onChange={(e) => { setPostalCode(e.target.value.replace(/\D/g, '').slice(0, 4)); clearError('postalCode'); }}
+                    aria-invalid={!!errors.postalCode}
+                    aria-describedby={describedBy('postalCode')}
+                    placeholder={d.postalCodePlaceholder}
+                    className={`${smallInput('postalCode')} rounded-l-none`}
                   />
-                  <FieldError id="surname-err" message={errors.surname} />
                 </div>
-                <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3">
-                  <div>
-                    <label htmlFor="postal-code" className="block text-[#5C564E] text-sm mb-1">{d.postalCodeLabel}</label>
-                    <div className="flex items-stretch">
-                    <span aria-hidden="true" className="flex items-center px-2.5 rounded-l-lg border border-r-0 border-[#D9D0BF] bg-[#F5F1E8] text-base text-[#3D3832] font-medium">MD-</span>
-                    <input
-                      id="postal-code"
-                      name="f_pc"
-                      autoComplete="off"
-                      inputMode="numeric"
-                      maxLength={4}
-                      enterKeyHint="next"
-                      type="text"
-                      required
-                      value={postalCode}
-                      onChange={(e) => { setPostalCode(e.target.value.replace(/\D/g, '').slice(0, 4)); clearError('postalCode'); }}
-                      aria-invalid={!!errors.postalCode}
-                      aria-describedby={describedBy('postalCode')}
-                      placeholder={d.postalCodePlaceholder}
-                      className={`${smallInput('postalCode')} rounded-l-none`}
-                    />
-                    </div>
-                    <FieldError id="postal-code-err" message={errors.postalCode} />
-                  </div>
-                  <div>
-                    <label htmlFor="district" className="block text-[#5C564E] text-sm mb-1">{d.districtLabel}</label>
-                    <input
-                      id="district"
-                      name="f_ds"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      type="text"
-                      required
-                      maxLength={80}
-                      value={district}
-                      onChange={(e) => { setDistrict(e.target.value); clearError('district'); }}
-                      aria-invalid={!!errors.district}
-                      aria-describedby={describedBy('district')}
-                      placeholder={d.districtPlaceholder}
-                      className={smallInput('district')}
-                    />
-                    <FieldError id="district-err" message={errors.district} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {cityField}
-                  <div>
-                    <label htmlFor="street" className="block text-[#5C564E] text-sm mb-1">{d.streetLabel}</label>
-                    <input
-                      id="street"
-                      name="f_st"
-                      autoComplete="off"
-                      enterKeyHint="done"
-                      type="text"
-                      value={street}
-                      onChange={(e) => setStreet(e.target.value)}
-                      placeholder={d.streetPlaceholder}
-                      className={inputClass(false)}
-                    />
-                  </div>
-                </div>
+                <FieldError id="postal-code-err" message={errors.postalCode} />
               </div>
-            )}
-
-            <label className={`${methodCardClass} sm:col-start-2 sm:row-start-1`}>
-              <input type="radio" name="delivery-method" value="novapost" checked={method === 'novapost'} onChange={() => setMethod('novapost')} className="sr-only" />
-              <span className="text-[#191715] font-medium text-sm">{d.novapost}</span>
-              <span className="text-[#5C564E] text-xs text-right">{d.novapostPrice}</span>
-            </label>
-
-            {method === 'novapost' && (
-              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:col-span-3 sm:row-start-2">
-                {cityField}
-                <div>
-                  <label htmlFor="novapost-branch" className="block text-[#5C564E] text-sm mb-1">{d.branchLabel}</label>
+              {cityField}
+              <div>
+                <label htmlFor="street" className={fieldLabel}>{d.streetLabel}</label>
+                <input
+                  id="street"
+                  name="f_st"
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  type="text"
+                  value={street}
+                  onChange={(e) => setStreet(e.target.value)}
+                  placeholder={d.streetPlaceholder}
+                  className={inputClass(false)}
+                />
+              </div>
+              {/* Район спрашиваем только у сёл и небольших городов: для райцентров он известен из города */}
+              {showDistrict && (
+                <div className="pb-panel-in col-span-2">
+                  <label htmlFor="district" className={fieldLabel}>{d.districtLabel}</label>
                   <input
-                    id="novapost-branch"
-                    name="f_nb"
+                    id="district"
+                    name="f_ds"
                     autoComplete="off"
-                    inputMode="numeric"
                     enterKeyHint="done"
                     type="text"
                     required
-                    value={novaPostBranch}
-                    onChange={(e) => { setNovaPostBranch(e.target.value); clearError('novaPostBranch'); }}
-                    aria-invalid={!!errors.novaPostBranch}
-                    aria-describedby={describedBy('novaPostBranch')}
-                    placeholder={d.branchPlaceholder}
-                    className={smallInput('novaPostBranch')}
+                    maxLength={80}
+                    value={district}
+                    onChange={(e) => { setDistrict(e.target.value); clearError('district'); }}
+                    aria-invalid={!!errors.district}
+                    aria-describedby={describedBy('district')}
+                    placeholder={d.districtPlaceholder}
+                    className={smallInput('district')}
                   />
-                  <FieldError id="novapost-branch-err" message={errors.novaPostBranch} />
-                </div>
-              </div>
-            )}
-
-            <label className={`${methodCardClass} sm:col-start-3 sm:row-start-1`}>
-              <input type="radio" name="delivery-method" value="pickup" checked={method === 'pickup'} onChange={() => setMethod('pickup')} className="sr-only" />
-              <span className="text-[#191715] font-medium text-sm">{d.pickup}</span>
-              <span className="text-[#067647] text-xs text-right font-semibold">{d.pickupPrice}</span>
-            </label>
-
-            {method === 'pickup' && (
-              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 text-sm text-[#5C564E] leading-relaxed sm:col-span-3 sm:row-start-2">
-                <span aria-hidden="true">📍 </span>{d.pickupAddress}<br />
-                <span aria-hidden="true">🕒 </span>{d.pickupHours}
-              </div>
-            )}
-          </div>
-        </fieldset>
-
-        <WantedDatePicker
-          key={method}
-          id={FIELD_ID.when}
-          method={method}
-          value={when}
-          onChange={(v) => { setWhen(v); clearError('when'); if (!v?.urgent) setUrgentHow('self'); }}
-          error={errors.when}
-        />
-
-        {method === 'pickup' && when?.urgent && (
-          <fieldset className="min-w-0 border-0 p-0 m-0 -mt-1">
-            <legend className="block text-[#3D3832] text-sm mb-2 p-0">{w.howTitle}</legend>
-            <div className="flex flex-col gap-2">
-              <label className={methodCardClass}>
-                <input type="radio" name="f_how" value="self" checked={urgentHow === 'self'} onChange={() => setUrgentHow('self')} className="sr-only" />
-                <span className="text-[#191715] font-medium text-sm">{w.howSelf}</span>
-              </label>
-              <label className={methodCardClass}>
-                <input type="radio" name="f_how" value="taxi" checked={urgentHow === 'taxi'} onChange={() => setUrgentHow('taxi')} className="sr-only" />
-                <span className="text-[#191715] font-medium text-sm">{w.howTaxi}</span>
-              </label>
-              {urgentHow === 'taxi' && (
-                <div className="pb-panel-in pl-1 pr-1 pt-1">
-                  <label htmlFor="taxi-address" className="block text-[#5C564E] text-sm mb-1">{w.addressLabel}</label>
-                  <input
-                    id="taxi-address"
-                    name="f_ta"
-                    autoComplete="off"
-                    enterKeyHint="done"
-                    type="text"
-                    maxLength={150}
-                    value={taxiAddress}
-                    onChange={(e) => { setTaxiAddress(e.target.value); clearError('taxiAddress'); }}
-                    aria-invalid={!!errors.taxiAddress}
-                    aria-describedby={describedBy('taxiAddress')}
-                    placeholder={w.addressPlaceholder}
-                    className={smallInput('taxiAddress')}
-                  />
-                  <FieldError id="taxi-address-err" message={errors.taxiAddress} />
+                  <FieldError id="district-err" message={errors.district} />
                 </div>
               )}
             </div>
-          </fieldset>
-        )}
+          )}
 
-        <label className="flex items-start gap-3 cursor-pointer min-h-[44px] rounded-xl border border-[#D9D0BF] bg-white px-3 py-3 has-[:checked]:border-[#191715] has-[:checked]:bg-[#FFC400]/25">
+          {method === 'novapost' && (
+            <div className="pb-panel-in mt-3 grid grid-cols-2 gap-3">
+              {cityField}
+              <div>
+                <label htmlFor="novapost-branch" className={fieldLabel}>{d.branchLabel}</label>
+                <input
+                  id="novapost-branch"
+                  name="f_nb"
+                  autoComplete="off"
+                  inputMode="numeric"
+                  enterKeyHint="done"
+                  type="text"
+                  required
+                  value={novaPostBranch}
+                  onChange={(e) => { setNovaPostBranch(e.target.value); clearError('novaPostBranch'); }}
+                  aria-invalid={!!errors.novaPostBranch}
+                  aria-describedby={describedBy('novaPostBranch')}
+                  placeholder={d.branchPlaceholder}
+                  className={smallInput('novaPostBranch')}
+                />
+                <FieldError id="novapost-branch-err" message={errors.novaPostBranch} />
+              </div>
+            </div>
+          )}
+        </fieldset>
+
+        <div className="flex flex-col gap-3">
+          <WantedDatePicker
+            key={method}
+            id={FIELD_ID.when}
+            method={method}
+            value={when}
+            onChange={(v) => { setWhen(v); clearError('when'); if (!v?.urgent) setUrgentHow('self'); }}
+            error={errors.when}
+          />
+
+          {method === 'pickup' && when?.urgent && (
+            <fieldset className="pb-panel-in min-w-0 border-0 p-0 m-0">
+              <legend className={fieldLabel}>{w.howTitle}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <label className={methodTileClass}>
+                  <input type="radio" name="f_how" value="self" checked={urgentHow === 'self'} onChange={() => setUrgentHow('self')} className="sr-only" />
+                  <span className="text-[#191715] font-semibold text-[0.9375rem] leading-tight">{w.howSelf}</span>
+                </label>
+                <label className={methodTileClass}>
+                  <input type="radio" name="f_how" value="taxi" checked={urgentHow === 'taxi'} onChange={() => setUrgentHow('taxi')} className="sr-only" />
+                  <span className="text-[#191715] font-semibold text-[0.9375rem] leading-tight">{w.howTaxi}</span>
+                  <span className="text-xs text-[#5C564E]">{w.howTaxiHint}</span>
+                </label>
+              </div>
+              {urgentHow === 'taxi' && <div className="pb-panel-in mt-3">{addressField('taxiAddress', w.addressLabel)}</div>}
+            </fieldset>
+          )}
+        </div>
+
+        <label className="flex items-center gap-3 cursor-pointer min-h-[48px] rounded-xl border-2 border-[#D9D0BF] bg-white px-3 py-2.5 has-[:checked]:border-[#191715] has-[:checked]:bg-[#FFC400]/25">
           <input
             id="second-keychain"
             type="checkbox"
             checked={second}
             onChange={(e) => setSecond(e.target.checked)}
-            className="mt-0.5 size-6 shrink-0 accent-[#191715] cursor-pointer"
+            className="size-6 shrink-0 accent-[#191715] cursor-pointer"
           />
-          <span className="text-sm leading-relaxed text-[#191715]">
-            <span className="font-semibold">{dict.orderModal.secondLabel}</span>
+          <span className="min-w-0 flex-1 text-[#191715]">
+            <span className="block text-[0.9375rem] font-semibold leading-tight">{dict.orderModal.secondLabel}</span>
             <span className="mt-0.5 block text-xs text-[#5C564E]">{dict.orderModal.secondHint}</span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className="block text-[0.9375rem] font-semibold leading-tight">{dict.orderModal.secondPrice}</span>
+            <span className="mt-0.5 block text-xs font-semibold text-[#067647]">−40%</span>
           </span>
         </label>
 
-        <fieldset className="mt-2 rounded-2xl border border-[#E5DCCB] bg-[#F5F1E8] p-4 min-w-0">
+        <fieldset className="min-w-0 border-0 p-0 m-0">
           <legend className="sr-only">{lang === 'ru' ? 'Согласия' : 'Acorduri'}</legend>
-          <label className="flex items-start gap-3 cursor-pointer min-h-[44px]">
+          <div className="flex items-start gap-3 py-2">
             <input
               id="consent-data"
               type="checkbox"
@@ -557,36 +585,33 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
               onChange={(e) => { setDataConsent(e.target.checked); clearError('consent'); }}
               aria-invalid={!!errors.consent && !dataConsent}
               aria-describedby={errors.consent ? 'consent-err' : undefined}
-              className="mt-0.5 size-6 shrink-0 accent-[#191715] cursor-pointer"
+              className="size-6 shrink-0 accent-[#191715] cursor-pointer"
             />
-            <span className="text-sm leading-relaxed text-[#3D3832]">
-              {dict.orderModal.consent.dataLabel}
+            <span className="text-sm leading-normal text-[#3D3832]">
+              <label htmlFor="consent-data" className="cursor-pointer">{dict.orderModal.consent.dataLabel}</label>{' '}
+              <Link
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#191715] underline underline-offset-2 hover:text-[#5C564E]"
+              >
+                {dict.orderModal.consent.dataLink}
+              </Link>
             </span>
-          </label>
-          <Link
-            href="/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-9 inline-flex items-center min-h-[44px] text-sm font-semibold text-[#191715] underline underline-offset-2 hover:text-[#5C564E]"
-          >
-            {dict.orderModal.consent.dataLink}
-          </Link>
+          </div>
+          <FieldError id="consent-err" message={errors.consent} />
 
-          <p className="mt-1 text-xs leading-relaxed text-[#5C564E]">{dict.orderModal.consent.photoNote}</p>
-
-          <label className="mt-3 flex items-start gap-3 cursor-pointer min-h-[44px]">
+          <label className="flex items-start gap-3 cursor-pointer py-2">
             <input
               type="checkbox"
               checked={marketingConsent}
               onChange={(e) => setMarketingConsent(e.target.checked)}
-              className="mt-0.5 size-6 shrink-0 accent-[#191715] cursor-pointer"
+              className="size-6 shrink-0 accent-[#191715] cursor-pointer"
             />
-            <span className="text-sm leading-relaxed text-[#5C564E]">
+            <span className="pt-0.5 text-sm leading-normal text-[#5C564E]">
               {dict.orderModal.consent.marketingLabel}
             </span>
           </label>
-
-          <FieldError id="consent-err" message={errors.consent} />
         </fieldset>
 
         {isSubmitting && (
@@ -660,7 +685,7 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
         <button
           type="submit"
           aria-disabled={isSubmitting}
-          className={`mt-2 w-full py-4 rounded-xl font-bold text-lg transition-all min-h-[52px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#191715] ${
+          className={`w-full py-4 rounded-xl font-bold text-lg transition-all min-h-[52px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#191715] ${
             isSubmitting
               ? "bg-[#E8E0D0] text-[#5C564E] cursor-not-allowed"
               : "bg-[#FFC400] text-[#191715] hover:bg-[#E6B000] border-2 border-[#191715] active:scale-[0.98] shadow-lg shadow-[#FFC400]/35"
@@ -681,11 +706,12 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
             dict.orderModal.submit
           )}
         </button>
-        <p className="text-center text-xs text-[#5C564E] -mt-1">
-          {lang === "ru"
-            ? "Макет бесплатно · оплата при получении · без предоплат"
-            : "Machetă gratuită · plata la livrare · fără avans"}
-        </p>
+        <div className="-mt-3 flex flex-col gap-1.5 text-center text-xs text-[#5C564E]">
+          <p className="text-sm font-medium text-[#3D3832]">
+            {lang === "ru" ? "Оплата при получении, без предоплат" : "Plata la primire, fără avans"}
+          </p>
+          <p>{dict.orderModal.consent.photoNote}</p>
+        </div>
       </form>
     </dialog>
   );

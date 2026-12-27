@@ -207,3 +207,14 @@ test("починка чата: на сообщении остался невид
   assert.equal(rows.EEEEEE.tg_thread_id, TOPICS.pickup);
   assert.equal(captions[50], buildCrmCaption(o), "невидимый символ убран");
 });
+
+test("смена способа на курьера и обратно: в базе taxi с меткой, прочие метки целы", async () => {
+  set(order({ stage: "new", tgMessageId: 100, flags: ["honeypot"] }));
+  assert.ok((await changeOrder("AAAAAA", { method: "courier", address: "Колумна 5" }, actor)).ok);
+  assert.equal(row.method, "taxi");
+  assert.deepEqual(row.flags, ["honeypot", "courier"]);
+  assert.match(String(calls.at(-1)?.body.caption), /Курьер PHOTOBRELOK по Кишинёву — 100 лей\n🏠 Адрес: Колумна 5/);
+  assert.ok((await changeOrder("AAAAAA", { method: "pickup" }, actor)).ok);
+  assert.equal(row.method, "pickup");
+  assert.deepEqual(row.flags, ["honeypot"]);
+});

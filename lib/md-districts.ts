@@ -1,4 +1,4 @@
-// Районы и муниципии Молдовы для адреса Poșta Moldovei (сейчас формы не используют: район везде пишется вручную).
+// Районы и муниципии Молдовы для адреса Poșta Moldovei (форма заказа не спрашивает район у райцентров, см. cityKind).
 
 export const MD_DISTRICTS: readonly { ro: string; ru: string }[] = [
   { ro: "Anenii Noi", ru: "Новые Анены" },
@@ -40,3 +40,23 @@ export const MD_DISTRICTS: readonly { ro: string; ru: string }[] = [
   { ro: "UTA Găgăuzia", ru: "АТО Гагаузия" },
   { ro: "Ungheni", ru: "Унгены" },
 ];
+
+/** «Кишинев», «chisinau», «Рышканы » → одно и то же написание без регистра, диакритики и ё. */
+function plain(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}]+/gu, " ").trim();
+}
+
+// Это регионы, а не города: по ним район не подставляем.
+const NOT_CITIES = ["Stînga Nistrului", "UTA Găgăuzia"];
+
+const CITY_NAMES = MD_DISTRICTS.filter((x) => !NOT_CITIES.includes(x.ro)).flatMap((x) => [plain(x.ro), plain(x.ru)]);
+
+/**
+ * Нужно ли спрашивать район: center — райцентр или муниципий, район называется так же;
+ * maybe — пока похоже на начало такого города («Киш…»); other — село или небольшой город, район нужен.
+ */
+export function cityKind(city: string): "center" | "maybe" | "other" {
+  const key = plain(city);
+  if (CITY_NAMES.includes(key)) return "center";
+  return CITY_NAMES.some((n) => n.startsWith(key)) ? "maybe" : "other";
+}

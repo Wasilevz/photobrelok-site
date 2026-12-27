@@ -178,6 +178,10 @@ export async function POST(request: Request) {
       if (typeof deliveryData.address !== "string" || !deliveryData.address.trim()) {
         return NextResponse.json({ error: t("Укажите адрес для доставки такси", "Indică adresa pentru livrarea cu taxiul") }, { status: 400 });
       }
+    } else if (method === "courier") {
+      if (typeof deliveryData.address !== "string" || !cleanText(deliveryData.address, 150)) {
+        return NextResponse.json({ error: t("Укажите адрес доставки в Кишинёве", "Indică adresa de livrare din Chișinău") }, { status: 400 });
+      }
     } else if (method !== "pickup" && method !== "later") {
       return NextResponse.json({ error: t("Некорректный способ получения", "Mod de primire incorect") }, { status: 400 });
     }
@@ -191,7 +195,7 @@ export async function POST(request: Request) {
         format: ["Выберите дату получения", "Alege data primirii"],
         too_far: ["Выберите дату получения", "Alege data primirii"],
         too_early: ["Эта дата уже недоступна — выберите другую", "Această dată nu mai este disponibilă — alege alta"],
-        urgent_post: ["Срочно — только самовывоз или такси", "Urgent — doar ridicare sau taxi"],
+        urgent_post: ["Срочно — только самовывоз, курьер или такси", "Urgent — doar ridicare, curier sau taxi"],
         urgent_date: [
           "Срочный заказ готов в течение 24 часов. Обновите страницу и выберите срок ещё раз",
           "Comanda urgentă e gata în 24 de ore. Reîncarcă pagina și alege termenul din nou",

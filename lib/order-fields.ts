@@ -4,7 +4,12 @@
 
 import { formatDay, isPostMethod, parseManagerDate, urgentDate } from "./delivery-dates.ts";
 
-export type DeliveryMethod = "pickup" | "posta" | "novapost" | "taxi" | "later";
+export type DeliveryMethod = "pickup" | "courier" | "posta" | "novapost" | "taxi" | "later";
+
+/** Способы, где нужен адрес по Кишинёву: свой курьер (100 лей) и такси (оплачивает клиент). */
+export function isCityDelivery(method: DeliveryMethod): boolean {
+  return method === "courier" || method === "taxi";
+}
 
 export type DeliveryDetails = {
   postalCode?: string;
@@ -40,6 +45,8 @@ export function buildDeliveryText(method: DeliveryMethod, d: DeliveryDetails = {
       // Номера отделений в разных городах повторяются: город стоит рядом с номером (📍, а не 🏙 — та строка уходит под имя).
       // У старых заказов города нет — строку не пишем.
       return `🚚 Способ получения: Nova Poshta — 60 лей\n${d.city ? `📍 Город: ${d.city}\n` : ""}📦 Отделение №${d.branch}`;
+    case "courier":
+      return `🚚 Способ получения: Курьер PHOTOBRELOK по Кишинёву — 100 лей\n🏠 Адрес: ${d.address}`;
     case "taxi":
       return `🚚 Способ получения: Такси по Кишинёву (оплачивает клиент)\n🏠 Адрес: ${d.address}`;
     case "pickup":
@@ -61,6 +68,7 @@ export function methodFromCaption(caption: string): DeliveryMethod {
   if (line.includes("Самовывоз")) return "pickup";
   if (line.includes("Poșta")) return "posta";
   if (line.includes("Nova Poshta")) return "novapost";
+  if (line.includes("Курьер")) return "courier";
   if (line.includes("Такси")) return "taxi";
   return "later";
 }
@@ -145,7 +153,7 @@ export function fieldsFromCaption(caption: string, now: Date): OrderFields {
   } else if (method === "novapost") {
     f.city = after(lines, "📍 Город:");
     f.branch = after(lines, "📦 Отделение №");
-  } else if (method === "taxi") {
+  } else if (isCityDelivery(method)) {
     f.address = after(lines, "🏠 Адрес:");
   }
   return compact(f);
@@ -155,6 +163,7 @@ export function fieldsFromCaption(caption: string, now: Date): OrderFields {
 
 const METHOD_WORD: Record<DeliveryMethod, string> = {
   pickup: "самовывоз",
+  courier: "курьер",
   posta: "почта",
   novapost: "nova poshta",
   taxi: "такси",
@@ -164,6 +173,8 @@ const METHOD_WORD: Record<DeliveryMethod, string> = {
 const METHOD_ALIASES: Record<string, DeliveryMethod> = {
   "самовывоз": "pickup",
   "сам": "pickup",
+  "курьер": "courier",
+  "курьер photobrelok": "courier",
   "почта": "posta",
   "posta": "posta",
   "poșta": "posta",
@@ -229,7 +240,7 @@ export function fieldsTemplate(f: OrderFields): string {
     lines.push(`Индекс: ${f.postalCode ?? ""}`, `Город: ${f.city ?? ""}`, `Район: ${f.district ?? ""}`, `Улица: ${f.street ?? ""}`);
   } else if (f.method === "novapost") {
     lines.push(`Город: ${f.city ?? ""}`, `Отделение: ${f.branch ?? ""}`);
-  } else if (f.method === "taxi") {
+  } else if (isCityDelivery(f.method)) {
     lines.push(`Адрес: ${f.address ?? ""}`);
   }
   return lines.join("\n");
@@ -279,7 +290,7 @@ export function applyTemplate(text: string, current: OrderFields, now: Date): Te
       case "method": {
         if (!value) break;
         const method = METHOD_ALIASES[value.toLowerCase().replace(/\s+/g, " ")];
-        if (!method) return fail(`Не понял способ: «${value.slice(0, 30)}». Варианты: самовывоз, почта, nova poshta, такси, уточнит`);
+        if (!method) return fail(`Не понял способ: «${value.slice(0, 30)}». Варианты: самовывоз, курьер, почта, nova poshta, такси, уточнит`);
         next.method = method;
         break;
       }
@@ -308,9 +319,9 @@ export function applyTemplate(text: string, current: OrderFields, now: Date): Te
   }
   if (!isPostMethod(next.method)) next.city = undefined;
   if (next.method !== "novapost") next.branch = undefined;
-  if (next.method !== "taxi") next.address = undefined;
+  if (!isCityDelivery(next.method)) next.address = undefined;
 
-  if (next.urgent && isPostMethod(next.method)) return fail("Срочно — только самовывоз или такси");
+  if (next.urgent && isPostMethod(next.method)) return fail("Срочно — только самовывоз, курьер или такси");
   if (next.urgent && !next.wantedDate) next.wantedDate = urgentDate(now);
   if (next.method === "posta" && (!next.postalCode || !next.city || !next.district)) {
     return fail("Для почты нужны: индекс, город, район");
@@ -320,7 +331,7 @@ export function applyTemplate(text: string, current: OrderFields, now: Date): Te
   if (next.method === "novapost" && !next.city && (current.method !== "novapost" || next.branch !== current.branch)) {
     return fail("Для Nova Poshta нужен город");
   }
-  if (next.method === "taxi" && !next.address) return fail("Для такси нужен адрес");
+  if (isCityDelivery(next.method) && !next.address) return fail(next.method === "taxi" ? "Для такси нужен адрес" : "Для курьера нужен адрес");
   if (!next.name) return fail("Имя не может быть пустым");
 
   const fields = compact(next);

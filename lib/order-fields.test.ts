@@ -54,7 +54,7 @@ test("method switch requires its fields", () => {
   assert.equal((applyTemplate("Способ: почта", f, now) as { error: string }).error, "Для почты нужны: индекс, город, район");
   assert.ok(applyTemplate("Способ: такси\nАдрес: Колумна 5\nСрочно: да", f, now).ok);
   assert.equal((applyTemplate("Способ: ракета", f, now) as { ok: boolean }).ok, false);
-  assert.equal((applyTemplate("Способ: почта\nИндекс: 2001\nГород: Кишинёв\nРайон: Кишинёв\nСрочно: да", f, now) as { error: string }).error, "Срочно — только самовывоз или такси");
+  assert.equal((applyTemplate("Способ: почта\nИндекс: 2001\nГород: Кишинёв\nРайон: Кишинёв\nСрочно: да", f, now) as { error: string }).error, "Срочно — только самовывоз, курьер или такси");
 });
 test("urgent yes without date means tomorrow (24 hours); date parsing", () => {
   const r = applyTemplate("Срочно: да", fieldsFromCaption(UPSELL, now), now);
@@ -126,4 +126,17 @@ test("Nova Poshta template: city is shown, kept and required", () => {
   assert.deepEqual(same.fields, f);
   const pickup = fieldsFromCaption(UPSELL, now);
   assert.equal((applyTemplate("Способ: новая почта\nОтделение: 1", pickup, now) as { error: string }).error, "Для Nova Poshta нужен город");
+});
+
+test("курьер PHOTOBRELOK: подпись, чтение и шаблон правки", () => {
+  const caption = buildOrderCaption({ orderId: "ABC234", name: "Анна", phone: "+373 69 123 456", deliveryBlock: buildDeliveryText("courier", { address: "ул. Колумна 5, кв. 12" }), wantedDate: "2026-11-17" });
+  assert.ok(caption.endsWith("🚚 Способ получения: Курьер PHOTOBRELOK по Кишинёву — 100 лей\n🏠 Адрес: ул. Колумна 5, кв. 12"), caption);
+  const f = fieldsFromCaption(caption, now);
+  assert.equal(f.method, "courier");
+  assert.equal(f.address, "ул. Колумна 5, кв. 12");
+  const same = applyTemplate(fieldsTemplate(f), f, now);
+  assert.ok(same.ok && same.changed.length === 0);
+  assert.ok(applyTemplate("Срочно: да", f, now).ok);
+  const pickup = fieldsFromCaption(UPSELL, now);
+  assert.equal((applyTemplate("Способ: курьер", pickup, now) as { error: string }).error, "Для курьера нужен адрес");
 });

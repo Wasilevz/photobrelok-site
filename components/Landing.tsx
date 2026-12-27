@@ -576,6 +576,15 @@ export default function Landing() {
                 <div className="offer-delivery-row">
                   <div>
                     <div className="offer-delivery-head">
+                      <strong>{t.deliveryCourier}</strong>
+                      <em>{t.deliveryCourierPrice}</em>
+                    </div>
+                    <p>{t.deliveryCourierNote}</p>
+                  </div>
+                </div>
+                <div className="offer-delivery-row">
+                  <div>
+                    <div className="offer-delivery-head">
                       <strong>{t.deliveryPosta}</strong>
                       <em>{t.deliveryPostaPrice}</em>
                     </div>
