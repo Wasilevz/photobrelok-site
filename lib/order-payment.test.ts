@@ -43,3 +43,11 @@ test("CRM: выбор хранится в метках и пересобирае
   assert.equal(count(buildCrmCaption(order({ method: "pickup" }))), 0);
   assert.equal(postPayment(order({ flags: [] })), null);
 });
+
+test("второй брелок: в сумме учтена срочность", () => {
+  const plain = "🆕 Заказ #ABC234\n👤 Анна\n🚚 Самовывоз";
+  assert.match(withUpsell(plain), /Стоимость: 400 лей плюс доставка/);
+  const urgent = plain.replace("👤", "⚡ СРОЧНО +100 лей · за 24 часа\n👤");
+  assert.match(withUpsell(urgent), /Стоимость: 500 лей со срочностью, плюс доставка/);
+  assert.equal(withoutUpsell(withUpsell(urgent)), urgent);
+});

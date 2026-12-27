@@ -115,7 +115,7 @@ function compact(f: OrderFields): OrderFields {
 
 const DATE_LINE = "📅 Нужен к:";
 const SHIP_MARK = " · отправить до:";
-const URGENT_LINE = "⚡ СРОЧНО";
+export const URGENT_LINE = "⚡ СРОЧНО";
 
 export function fieldsFromCaption(caption: string, now: Date): OrderFields {
   const lines = caption.split("\n");
