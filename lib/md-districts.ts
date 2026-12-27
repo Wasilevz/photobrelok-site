@@ -1,4 +1,4 @@
-// Районы и муниципии Молдовы для адреса Poșta Moldovei (форма заказа не спрашивает район у райцентров, см. cityKind).
+// Районы и муниципии Молдовы для адреса Poșta Moldovei (у райцентров форма подставляет район сама, см. isDistrictCenter).
 
 export const MD_DISTRICTS: readonly { ro: string; ru: string }[] = [
   { ro: "Anenii Noi", ru: "Новые Анены" },
@@ -51,12 +51,7 @@ const NOT_CITIES = ["Stînga Nistrului", "UTA Găgăuzia"];
 
 const CITY_NAMES = MD_DISTRICTS.filter((x) => !NOT_CITIES.includes(x.ro)).flatMap((x) => [plain(x.ro), plain(x.ru)]);
 
-/**
- * Нужно ли спрашивать район: center — райцентр или муниципий, район называется так же;
- * maybe — пока похоже на начало такого города («Киш…»); other — село или небольшой город, район нужен.
- */
-export function cityKind(city: string): "center" | "maybe" | "other" {
-  const key = plain(city);
-  if (CITY_NAMES.includes(key)) return "center";
-  return CITY_NAMES.some((n) => n.startsWith(key)) ? "maybe" : "other";
+/** Райцентр или муниципий: район называется так же, форма заказа подставляет его сама. */
+export function isDistrictCenter(city: string): boolean {
+  return CITY_NAMES.includes(plain(city));
 }

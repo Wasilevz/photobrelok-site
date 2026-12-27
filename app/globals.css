@@ -18,24 +18,6 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Форма заказа открывается с мягким появлением */
-@media (prefers-reduced-motion: no-preference) {
-  dialog.order-dialog[open] {
-    animation: order-dialog-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  dialog.order-dialog[open]::backdrop {
-    animation: order-backdrop-in 0.28s ease-out;
-  }
-}
-@keyframes order-dialog-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.98); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes order-backdrop-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 /* Конструктор: отклик на каждое действие клиента (тайминги по руководству Subframe Motion) */
 @media (prefers-reduced-motion: no-preference) {
   /* Фото «проявляется» в кадре плёнки: из засвеченного тёплого кадра в обычный */
@@ -90,7 +72,7 @@ body {
   to { opacity: 1; transform: none; }
 }
 
-/* Плашка cookie выезжает снизу; детали способа доставки раскрываются плавно (pb-panel-in выше) */
+/* Плашка cookie выезжает снизу; панели раскрываются плавно (pb-panel-in выше) */
 @media (prefers-reduced-motion: no-preference) {
   .pb-sheet-in {
     animation: pb-sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.4s backwards;

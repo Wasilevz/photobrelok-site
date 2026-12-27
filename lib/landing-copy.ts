@@ -45,10 +45,10 @@ export const landingCopy = {
     deliveryCourierNote: "По Кишинёву, до двери · оплата при получении",
     deliveryCourierPrice: "100 лей",
     deliveryPosta: "Poșta Moldovei",
-    deliveryPostaNote: "2–4 дня · оплата при получении",
+    deliveryPostaNote: "2–4 дня · на карту без комиссии, на почте ещё 20–30 лей",
     deliveryPostaPrice: "30 лей",
     deliveryNova: "Nova Poshta",
-    deliveryNovaNote: "2–3 дня · оплата при получении",
+    deliveryNovaNote: "2–3 дня · на карту без комиссии, в отделении ещё 20 лей",
     deliveryNovaPrice: "60 лей",
     factsText1: "Ваши фото используются только для этого заказа. Подробности — в политике конфиденциальности.",
     priceCta: "Получить макет",
@@ -127,10 +127,10 @@ export const landingCopy = {
     deliveryCourierNote: "Prin Chișinău, la ușă · plata la primire",
     deliveryCourierPrice: "100 lei",
     deliveryPosta: "Poșta Moldovei",
-    deliveryPostaNote: "2–4 zile · plata la primire",
+    deliveryPostaNote: "2–4 zile · pe card fără comision, la poștă încă 20–30 lei",
     deliveryPostaPrice: "30 lei",
     deliveryNova: "Nova Poshta",
-    deliveryNovaNote: "2–3 zile · plata la primire",
+    deliveryNovaNote: "2–3 zile · pe card fără comision, la filială încă 20 lei",
     deliveryNovaPrice: "60 lei",
     factsText1: "Pozele tale sunt folosite doar pentru această comandă. Detalii — în politica de confidențialitate.",
     priceCta: "Primește macheta",
@@ -199,7 +199,11 @@ export const faqCopy = {
     },
     {
       q: "Как получить брелок и сколько это стоит?",
-      a: "Самовывоз в центре Кишинёва (ул. Alexander Bernardazzi, 64) — бесплатно. Курьер PHOTOBRELOK по Кишинёву — 100 лей. Poșta Moldovei — 30 лей, 2–4 дня. Nova Poshta — 60 лей, 2–3 дня. Оплата при получении, без предоплат.",
+      a: "Самовывоз в центре Кишинёва (ул. Alexander Bernardazzi, 64) — бесплатно. Курьер PHOTOBRELOK по Кишинёву — 100 лей. Poșta Moldovei — 30 лей, 2–4 дня. Nova Poshta — 60 лей, 2–3 дня.",
+    },
+    {
+      q: "Как оплатить заказ?",
+      a: "Самовывоз и курьера оплачиваете при получении, предоплата не нужна. Если доставка почтой, выгоднее перевести деньги на карту по MIA: без комиссии, платите только за брелок и доставку. Если платить на почте, она берёт комиссию за перевод денег: Poșta Moldovei 20–30 лей, Nova Poshta 20 лей.",
     },
     {
       q: "Как пользоваться брелком?",
@@ -241,7 +245,11 @@ export const faqCopy = {
     },
     {
       q: "Cum primesc brelocul și cât costă?",
-      a: "Ridicare personală în centrul Chișinăului (str. Alexander Bernardazzi, 64) — gratuit. Curierul PHOTOBRELOK prin Chișinău — 100 lei. Poșta Moldovei — 30 lei, 2–4 zile. Nova Poshta — 60 lei, 2–3 zile. Plata la primire, fără avans.",
+      a: "Ridicare personală în centrul Chișinăului (str. Alexander Bernardazzi, 64) — gratuit. Curierul PHOTOBRELOK prin Chișinău — 100 lei. Poșta Moldovei — 30 lei, 2–4 zile. Nova Poshta — 60 lei, 2–3 zile.",
+    },
+    {
+      q: "Cum plătesc comanda?",
+      a: "La ridicare personală și la curier plătești la primire, fără avans. Dacă alegi livrarea prin poștă, e mai avantajos să transferi banii pe card prin MIA: fără comision, plătești doar brelocul și livrarea. Dacă plătești la poștă, aceasta ia un comision pentru transferul banilor: Poșta Moldovei 20–30 lei, Nova Poshta 20 lei.",
     },
     {
       q: "Cum folosești brelocul?",

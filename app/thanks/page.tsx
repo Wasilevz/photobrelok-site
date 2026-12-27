@@ -17,6 +17,7 @@ function ThankYouContent() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get('orderId') || '';
   const secondInOrder = searchParams.get('second') === '1';
+  const payByCard = searchParams.get('pay') === 'card';
   const { dict } = useLanguage();
 
   const [isLoading, setIsLoading] = useState(false);
@@ -157,8 +158,8 @@ function ThankYouContent() {
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-sm">{dict.thanks.paymentTitle}</h3>
-            <p className="text-xs text-[#5C564E]">{dict.thanks.paymentSub}</p>
+            <h3 className="font-bold text-sm">{payByCard ? dict.thanks.paymentCardTitle : dict.thanks.paymentTitle}</h3>
+            <p className="text-xs text-[#5C564E]">{payByCard ? dict.thanks.paymentCardSub : dict.thanks.paymentSub}</p>
           </div>
         </div>
       </div>

@@ -1,13 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cityKind } from "./md-districts.ts";
+import { isDistrictCenter } from "./md-districts.ts";
 
 test("райцентр узнаём в любом написании", () => {
-  for (const c of ["Кишинёв", "кишинев ", "Chișinău", "chisinau", "Бельцы", "Bălți", "штефан водэ"]) assert.equal(cityKind(c), "center", c);
+  for (const c of ["Кишинёв", "кишинев ", "Chișinău", "chisinau", "Бельцы", "Bălți", "штефан водэ"]) assert.equal(isDistrictCenter(c), true, c);
 });
-test("начало названия райцентра — ещё неизвестно, район не показываем", () => {
-  for (const c of ["", "Киш", "chi"]) assert.equal(cityKind(c), "maybe", c);
-});
-test("село и регион: район нужен", () => {
-  for (const c of ["Василеуць", "Vasileuți", "АТО Гагаузия", "Левобережье Днестра"]) assert.equal(cityKind(c), "other", c);
+test("сёла, начало слова и регионы — не райцентры", () => {
+  for (const c of ["", "Киш", "Василеуць", "Vasileuți", "АТО Гагаузия", "Левобережье Днестра"]) assert.equal(isDistrictCenter(c), false, c);
 });

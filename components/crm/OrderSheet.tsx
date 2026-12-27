@@ -16,6 +16,8 @@ import {
   nextStage,
   orderBoxes,
   orderPrice,
+  postPayment,
+  prepayAmount,
   prevStage,
 } from "@/lib/crm/model";
 import { stepLabel } from "@/lib/crm/chat";
@@ -86,6 +88,7 @@ function SaveCancel({ onSave, onCancel, saving }: { onSave: () => void; onCancel
 function Payment({ o, saving, save }: { o: CrmOrder; saving: boolean; save: (patch: OrderPatch) => void }) {
   const state = moneyState(o);
   const post = isPostMethod(o.method);
+  const byCard = postPayment(o) === "card";
   const small = "min-h-[40px] shrink-0 rounded-lg border border-[#D9D0BF] bg-white px-3 text-sm";
   if (o.paid) {
     return (
@@ -153,8 +156,9 @@ function Payment({ o, saving, save }: { o: CrmOrder; saving: boolean; save: (pat
   return (
     <div className="flex items-center justify-between gap-2 py-2.5">
       <div>
-        <div className="text-xs text-[#8A8275]">Клиент платит при получении</div>
-        <div className="text-base font-semibold">{amountDue(o)} лей</div>
+        <div className="text-xs text-[#8A8275]">{byCard ? "Клиент переведёт на карту по MIA" : "Клиент платит при получении"}</div>
+        <div className="text-base font-semibold">{byCard ? prepayAmount(o) : amountDue(o)} лей</div>
+        {byCard && <div className="text-sm text-[#5C564E]">Отправьте реквизиты</div>}
       </div>
       <button type="button" disabled={saving} onClick={() => save({ paid: true })} className={small}>
         💳 Оплатил на карту

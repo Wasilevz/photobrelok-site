@@ -3,9 +3,11 @@ import { NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
 import { sendCapiEvents } from "@/lib/meta-capi";
 import { clientIp, isSameOrigin, rateLimit } from "@/lib/antispam";
-import { readOrderDate, shipBy } from "@/lib/delivery-dates";
+import { isPostMethod, readOrderDate, shipBy } from "@/lib/delivery-dates";
 import { chatKeyboard } from "@/lib/crm/chat";
 import { chatTopics } from "@/lib/crm/topics";
+import { DELIVERY_PRICE, BASE_PRICE, type PostPayment, isPostPayment } from "@/lib/order-price";
+import { paymentFlags } from "@/lib/crm/model";
 import { addHistory, crmEnabled, insertOrder, saveOrder, uploadPdf } from "@/lib/crm/db";
 import { intakeCaption } from "@/lib/crm/order-intake";
 import { formatMdPhone, normalizeMdPhone } from "@/lib/phone";
@@ -126,7 +128,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: t("Некорректные данные заказа", "Datele comenzii sunt incorecte") }, { status: 400 });
     }
 
-    const { name, phone, photoUrls, lang, delivery, marketingConsent, website, source, second, wantedDate, urgent } = body as Record<string, unknown>;
+    const { name, phone, photoUrls, lang, delivery, marketingConsent, website, source, second, wantedDate, urgent, payment } = body as Record<string, unknown>;
     if (lang === "ro") isRo = true;
 
     // Honeypot: скрытое поле. Раньше заказ с ним молча отбрасывался, но автозаполнение браузера
@@ -302,6 +304,9 @@ export async function POST(request: Request) {
       address: cleanText(deliveryData.address, 150),
     });
 
+    // Как платит за почту. Вкладка, открытая до обновления сайта, поле не шлёт — тогда пометки нет.
+    const pay: PostPayment | undefined = isPostMethod(deliveryMethod) && isPostPayment(payment) ? payment : undefined;
+
     // Откуда пришёл клиент (utm/реферер, без персональных данных): строка в подписи заказа
     const safeSource = cleanText(source, 80);
     const hasSecond = second === true;
@@ -315,7 +320,8 @@ export async function POST(request: Request) {
       deliveryBlock: deliveryText,
       urgent: orderDate.urgent,
       wantedDate: orderDate.wantedDate,
-      shipBy: orderDate.wantedDate && (method === "posta" || method === "novapost") ? shipBy(now) : undefined,
+      shipBy: orderDate.wantedDate ? shipBy(deliveryMethod, orderDate.wantedDate) : undefined,
+      payment: pay && { pay, amount: BASE_PRICE + DELIVERY_PRICE[deliveryMethod] },
     });
     // Второй брелок, выбранный в форме, сразу попадает в подпись так же, как при добавлении на странице «Спасибо»
     const fullCaption = hasSecond ? withUpsell(baseCaption) : baseCaption;
@@ -357,7 +363,7 @@ export async function POST(request: Request) {
           tgChatId: null,
           tgMessageId: null,
           tgCaption: null,
-          flags: honeypotHit ? ["honeypot"] : [],
+          flags: [...(honeypotHit ? ["honeypot"] : []), ...paymentFlags(pay)],
         });
         await addHistory(orderId, null, [{ action: "created", details: { source: safeSource || null } }]);
         savedToCrm = true;

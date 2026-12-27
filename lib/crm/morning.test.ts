@@ -62,7 +62,7 @@ test("сводка: дел нет — короткое сообщение", () =
 });
 
 test("сводка: почта, у которой срок отправки прошёл, — в просроченных", () => {
-  const text = morningSummary([order({ name: "Опоздали", method: "novapost", wantedDate: "2026-11-19", stage: "ready" })], NOW);
+  const text = morningSummary([order({ name: "Опоздали", method: "posta", wantedDate: "2026-11-19", stage: "ready" })], NOW);
   assert.match(text, /🔴 Просрочено — 1:\n• #AAAA\d\d Опоздали · 📦 отправить пн 16.11 · 📦 Готов к отправке/);
 });
 

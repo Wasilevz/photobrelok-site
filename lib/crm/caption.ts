@@ -3,9 +3,9 @@
 // источник, заметки, история) остаётся на месте.
 
 import { setFieldLines } from "../order-fields.ts";
-import { hasUpsell, withoutUpsell } from "../telegram-orders.ts";
-import { addDays, isPostMethod } from "../delivery-dates.ts";
-import { type CrmOrder, moneyState, stageLabel, toFields } from "./model.ts";
+import { PAYMENT_PREFIX, hasUpsell, paymentLine, withoutUpsell } from "../telegram-orders.ts";
+import { isPostMethod, shipBy } from "../delivery-dates.ts";
+import { type CrmOrder, moneyState, postPayment, prepayAmount, stageLabel, toFields } from "./model.ts";
 
 const LIMIT = 1000; // у Telegram лимит подписи 1024
 const STAGE_PREFIX = "📌 Стадия:";
@@ -21,10 +21,9 @@ export function buildCrmCaption(o: CrmOrder): string {
   // Один брелок — блок «второй брелок» убираем, чтобы подпись не противоречила CRM.
   const base = o.qty === 1 && hasUpsell(raw) ? withoutUpsell(raw) : raw;
   const showQty = o.qty >= 3 || (o.qty === 2 && !hasUpsell(base));
-  const shipBy = o.wantedDate && isPostMethod(o.method) ? addDays(o.wantedDate, -3) : undefined;
-  const lines = setFieldLines(base, toFields(o), shipBy)
+  const lines = setFieldLines(base, toFields(o), o.wantedDate ? shipBy(o.method, o.wantedDate) : undefined)
     .split("\n")
-    .filter((l) => !l.startsWith(STAGE_PREFIX) && !l.startsWith(QTY_PREFIX) && !l.startsWith(PAID_PREFIX) && !l.startsWith(NOT_SAVED) && !l.startsWith(SOURCE_PREFIX) && !l.startsWith(TRACK_PREFIX) && !MONEY_LINES.some((m) => l.startsWith(m)));
+    .filter((l) => !l.startsWith(STAGE_PREFIX) && !l.startsWith(QTY_PREFIX) && !l.startsWith(PAID_PREFIX) && !l.startsWith(PAYMENT_PREFIX) && !l.startsWith(NOT_SAVED) && !l.startsWith(SOURCE_PREFIX) && !l.startsWith(TRACK_PREFIX) && !MONEY_LINES.some((m) => l.startsWith(m)));
 
   // Сразу под заголовком (или под блоком второго брелка) — стадия и количество.
   const rules = lines.map((l, i) => (l.startsWith("━") ? i : -1)).filter((i) => i !== -1);
@@ -32,6 +31,9 @@ export function buildCrmCaption(o: CrmOrder): string {
   const paid = o.paid
     ? [`${PAID_PREFIX} на карту — ${isPostMethod(o.method) ? "наложенный платёж НЕ оформлять" : "деньги с клиента НЕ брать"}`]
     : [];
+  // Как клиент обещал заплатить. Уже оплачен — строка не нужна.
+  const pay = o.paid ? null : postPayment(o);
+  if (pay) paid.push(paymentLine(pay, prepayAmount(o)));
   const stage = o.deletedAt ? "🗑 Удалён из CRM" : stageLabel(o.stage, o.method);
   const state = moneyState(o);
   const money = state === "pending" ? [MONEY_LINES[0]] : state === "returned" ? [MONEY_LINES[2]] : state === "received" && o.stage === "done" && !o.paid ? [MONEY_LINES[1]] : [];
