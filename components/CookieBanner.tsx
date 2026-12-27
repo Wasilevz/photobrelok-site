@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { legalCopy } from "@/lib/legal-copy";
 import { useConsent } from "@/lib/consent";
@@ -46,6 +47,7 @@ function Switch({
 }
 
 export default function CookieBanner() {
+  const pathname = usePathname();
   const { lang } = useLanguage();
   const c = legalCopy[lang].banner;
   const legalNav = legalCopy[lang].nav;
@@ -58,7 +60,9 @@ export default function CookieBanner() {
   // Баннер не рендерится на сервере — иначе он мигнёт до чтения сохранённого согласия.
   const mounted = useSyncExternalStore(subscribeNoop, getClientSnapshot, getServerSnapshot);
 
-  if (!mounted || decided) return null;
+  // На «Спасибо» плашка закрывала бы кнопку «Добавить второй брелок». Без выбора аналитика и реклама
+  // всё равно выключены, а спросим мы на любой другой странице.
+  if (!mounted || decided || pathname === "/thanks") return null;
 
   return (
     <div

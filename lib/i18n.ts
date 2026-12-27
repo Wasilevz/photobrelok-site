@@ -154,36 +154,32 @@ export interface Dict {
     photoUnreadable: (numbers: string) => string;
   };
   thanks: {
-    orderAccepted: string;
-    accepted: string;
-    orderNumber: string;
-    willContact: string;
-    sameOrderBadge: string;
-    todayOnly: string;
-    upsellTitle1: string;
-    upsellDiscount: string;
-    upsellDescPre: string;
-    upsellDescBold: string;
-    upsellDescPost: string;
-    regularPrice: string;
-    discountPrice: string;
-    currency: string;
-    youSave: string;
-    saveAmount: string;
+    accepted: (id: string) => string;
+    acceptedNoId: string;
+    mockupSoon: string;
+    /** Две строки главного заголовка: вторая с ценой */
+    offerTitle: string;
+    offerPrice: (price: number) => string;
+    price: (price: number) => string;
+    offerLead: string;
+    twoItems: string;
+    oneItem: string;
+    oneDelivery: string;
+    pickupTogether: string;
+    withUrgent: string;
+    add: string;
     adding: string;
-    addUpsell: string;
+    addLater: (price: number) => string;
     noThanks: string;
-    upsellErrorGeneric: string;
-    acceptedTitle: string;
-    acceptedDescLine1: string;
-    acceptedDescLine2: string;
-    neutralTitle: string;
-    neutralExpired: string;
-    neutralDeclined: string;
-    paymentTitle: string;
-    paymentSub: string;
-    paymentCardTitle: string;
-    paymentCardSub: string;
+    error: string;
+    addedTitle: string;
+    addedStatus: string;
+    addedLead: string;
+    oneTitle: string;
+    oneStatus: string;
+    oneLead: string;
+    payOnReceipt: string;
+    payByCard: string;
     backToSite: string;
   };
 }
@@ -356,40 +352,32 @@ export const translations: Record<Locale, Dict> = {
         `Не удалось прочитать фото ${numbers} на вашем телефоне — мы их убрали. Закройте форму, добавьте эти кадры заново и оформите заказ ещё раз.`,
     },
     thanks: {
-      orderAccepted: "Заявка",
-      accepted: "принята!",
-      orderNumber: "Номер:",
-      willContact:
-        "В течение 24 часов пришлём готовый макет на номер, который вы указали, — в Telegram или по SMS. Мы на связи с 12:00 до 21:00",
-      sameOrderBadge: "В том же заказе",
-      todayOnly: "Второй брелок",
-      upsellTitle1: "Создайте парный комплект!",
-      upsellDiscount: "−40%",
-      upsellDescPre: "Добавьте второй такой же брелок со скидкой 40% — всего за",
-      upsellDescBold: "150 лей вместо 250 лей",
-      upsellDescPost: ". Для пары, подруги или себе. Упакуем вместе.",
-      regularPrice: "Обычная цена:",
-      discountPrice: "Со скидкой:",
-      currency: "лей",
-      youSave: "Вы экономите",
-      saveAmount: "100 лей",
-      adding: "Добавляем...",
-      addUpsell: "Да, добавить со скидкой",
+      accepted: (id: string) => `Спасибо! Заявка ${id} принята`,
+      acceptedNoId: "Спасибо! Заявка принята",
+      mockupSoon: "Макет пришлём в течение 24 часов",
+      offerTitle: "Второй брелок",
+      offerPrice: (price: number) => `за ${price} лей`,
+      price: (price: number) => `${price} лей`,
+      offerLead: "Точно такой же, с вашими фото. Положим оба в одну коробочку.",
+      twoItems: "Два брелка",
+      oneItem: "Один брелок",
+      oneDelivery: "Доставка одна на оба",
+      pickupTogether: "Заберёте оба сразу",
+      withUrgent: "Вместе со срочностью",
+      add: "Добавить второй брелок",
+      adding: "Добавляем…",
+      addLater: (price: number) => `Добавить второй за ${price} лей`,
       noThanks: "Нет, спасибо",
-      upsellErrorGeneric:
-        "Не получилось оформить добавление. Попробуйте ещё раз — либо просто скажите об этом при звонке.",
-      acceptedTitle: "Отличный выбор!",
-      acceptedDescLine1: "Мы добавили второй брелок к вашему заказу.",
-      acceptedDescLine2: "Вы сэкономили 100 лей!",
-      neutralTitle: "Хорошо, увидимся!",
-      neutralExpired:
-        "Предложение по второму брелку больше не активно, но ваша заявка уже у нас в работе.",
-      neutralDeclined: "Ваша заявка уже у нас в работе — менеджер пришлёт макет.",
-      paymentTitle: "Оплата при получении",
-      paymentSub: "Никаких предоплат",
-      paymentCardTitle: "Оплата на карту по MIA",
-      paymentCardSub: "Реквизиты пришлём, комиссии нет",
-      backToSite: "← Вернуться на сайт",
+      error: "Не получилось добавить. Нажмите ещё раз или скажите нам, когда пришлём макет.",
+      addedTitle: "Второй брелок",
+      addedStatus: "добавлен",
+      addedLead: "Сделаем два одинаковых и положим в одну коробочку.",
+      oneTitle: "Делаем",
+      oneStatus: "один брелок",
+      oneLead: "Если передумаете, второй можно добавить прямо сейчас.",
+      payOnReceipt: "Оплата при получении",
+      payByCard: "Оплата на карту по MIA, реквизиты пришлём",
+      backToSite: "Вернуться на сайт",
     },
   },
   ro: {
@@ -558,40 +546,32 @@ export const translations: Record<Locale, Dict> = {
         `Nu am putut citi pozele ${numbers} de pe telefon — le-am scos. Închide formularul, adaugă-le din nou și trimite comanda încă o dată.`,
     },
     thanks: {
-      orderAccepted: "Cererea",
-      accepted: "a fost primită!",
-      orderNumber: "Numărul:",
-      willContact:
-        "În decurs de 24 de ore îți trimitem macheta pe numărul indicat — pe Telegram sau SMS. Suntem online între 12:00 și 21:00",
-      sameOrderBadge: "În aceeași comandă",
-      todayOnly: "Al doilea breloc",
-      upsellTitle1: "Creează un set pentru cuplu!",
-      upsellDiscount: "−40%",
-      upsellDescPre: "Adaugă un al doilea breloc la fel cu 40% reducere — doar",
-      upsellDescBold: "150 lei în loc de 250 lei",
-      upsellDescPost: ". Pentru voi doi, o prietenă sau pentru tine. Le împachetăm împreună.",
-      regularPrice: "Preț obișnuit:",
-      discountPrice: "Cu reducere:",
-      currency: "lei",
-      youSave: "Economisești",
-      saveAmount: "100 lei",
-      adding: "Se adaugă...",
-      addUpsell: "Da, adaugă cu reducere",
+      accepted: (id: string) => `Mulțumim! Cererea ${id} a fost primită`,
+      acceptedNoId: "Mulțumim! Cererea a fost primită",
+      mockupSoon: "Îți trimitem macheta în 24 de ore",
+      offerTitle: "Al doilea breloc",
+      offerPrice: (price: number) => `la ${price} lei`,
+      price: (price: number) => `${price} lei`,
+      offerLead: "Exact la fel, cu pozele tale. Le punem pe amândouă în aceeași cutiuță.",
+      twoItems: "Două brelocuri",
+      oneItem: "Un breloc",
+      oneDelivery: "O singură livrare",
+      pickupTogether: "Le ridici pe amândouă odată",
+      withUrgent: "Cu tot cu urgență",
+      add: "Adaugă al doilea breloc",
+      adding: "Se adaugă…",
+      addLater: (price: number) => `Adaugă al doilea la ${price} lei`,
       noThanks: "Nu, mulțumesc",
-      upsellErrorGeneric:
-        "Adăugarea nu a reușit. Încearcă din nou — sau spune-ne la telefon.",
-      acceptedTitle: "Alegere excelentă!",
-      acceptedDescLine1: "Am adăugat al doilea breloc la comanda ta.",
-      acceptedDescLine2: "Ai economisit 100 lei!",
-      neutralTitle: "Bine, pe curând!",
-      neutralExpired:
-        "Oferta pentru al doilea breloc nu mai e activă, dar cererea ta e deja în lucru.",
-      neutralDeclined: "Cererea ta e deja în lucru — managerul îți trimite macheta.",
-      paymentTitle: "Plată la primire",
-      paymentSub: "Fără avans",
-      paymentCardTitle: "Plata pe card, prin MIA",
-      paymentCardSub: "Îți trimitem datele, fără comision",
-      backToSite: "← Înapoi la site",
+      error: "Nu s-a putut adăuga. Apasă din nou sau spune-ne când îți trimitem macheta.",
+      addedTitle: "Al doilea breloc",
+      addedStatus: "e adăugat",
+      addedLead: "Facem două la fel și le punem în aceeași cutiuță.",
+      oneTitle: "Facem",
+      oneStatus: "un breloc",
+      oneLead: "Dacă te răzgândești, îl poți adăuga pe al doilea chiar acum.",
+      payOnReceipt: "Plata la primire",
+      payByCard: "Plata pe card prin MIA, îți trimitem datele",
+      backToSite: "Înapoi la site",
     },
   },
 };

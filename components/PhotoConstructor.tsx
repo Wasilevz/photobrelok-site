@@ -13,6 +13,7 @@ import { metaEventId, track } from "@/lib/analytics";
 import { readSource } from "@/lib/source";
 import { readConstructorV2 } from "@/lib/flags";
 import { saveDraft, loadDraft, clearDraft } from "@/lib/draft";
+import { makeThumbs, saveHandoff } from "@/lib/thanks-handoff";
 import { cropCenterSquare } from "@/utils/cropImage";
 import heicToJpeg, { isHeicFile } from "@/utils/heicToJpeg";
 
@@ -639,6 +640,14 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
         name: userData.name,
         phone: userData.phone,
         metaEventIds,
+      });
+
+      // Фото клиента для плёнки на странице «Спасибо»: копируем до того, как освободим оригиналы
+      saveHandoff(orderId, {
+        photos: await makeThumbs(filled),
+        urgent: userData.urgent,
+        pickup: userData.delivery.method === "pickup",
+        second: false,
       });
 
       slots.forEach(revokeOldUrl);

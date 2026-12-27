@@ -1,8 +1,8 @@
 // Telegram для заказов: темы группы, подпись нового заказа, второй брелок, вызов Bot API.
 // Используется формой заказа (app/api/order), страницей «спасибо» (app/api/telegram) и CRM (lib/crm).
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { EXTRA_PRICE, type PostPayment } from "./order-price.ts";
-import { type DeliveryMethod, fieldsFromCaption, replaceDelivery, setFieldLines } from "./order-fields.ts";
+import { BASE_PRICE, EXTRA_PRICE, URGENT_PRICE, type PostPayment } from "./order-price.ts";
+import { type DeliveryMethod, URGENT_LINE, fieldsFromCaption, replaceDelivery, setFieldLines } from "./order-fields.ts";
 
 export { type DeliveryMethod, buildDeliveryText, cleanText } from "./order-fields.ts";
 
@@ -152,11 +152,13 @@ export function hasUpsell(caption: string): boolean {
 export function withUpsell(caption: string): string {
   if (hasUpsell(caption)) return caption;
   const [first, ...rest] = caption.split("\n");
+  const urgent = rest.some((l) => l.startsWith(URGENT_LINE));
   const block = [
     UPSELL_RULE,
     `⚠️ ${UPSELL_MARK}`,
     "Положите в заказ 2 штуки",
-    "Стоимость: 400 лей плюс доставка",
+    // Ту же сумму клиент видит на странице «Спасибо»
+    `Стоимость: ${BASE_PRICE + EXTRA_PRICE + (urgent ? URGENT_PRICE : 0)} лей${urgent ? " со срочностью," : ""} плюс доставка`,
     UPSELL_RULE,
   ];
   return [`${first}${UPSELL_TITLE_TAG}`, ...block, ...rest.map((l) => shiftPayment(l, EXTRA_PRICE))].join("\n").slice(0, 1000);
