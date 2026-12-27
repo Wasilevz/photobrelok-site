@@ -7,7 +7,7 @@ import {
   type CrmOrder,
   type OrderPatch,
   BASE_PRICE,
-  POST_DELIVERY_FEE,
+  deliveryFee,
   URGENT_PRICE,
   amountDue,
   boardColumnLabel,
@@ -16,10 +16,13 @@ import {
   nextStage,
   orderBoxes,
   orderPrice,
+  postPayment,
+  prepayAmount,
   prevStage,
 } from "@/lib/crm/model";
 import { stepLabel } from "@/lib/crm/chat";
 import { isPostMethod } from "@/lib/delivery-dates";
+import { isCityDelivery } from "@/lib/order-fields";
 import { ApiError, type OrderDetails, api, confirmDialog, openTelegram, patchOrder, webApp } from "./useCrmApi";
 import { METHOD_LABEL, chatMessageUrl, dateLabel, whenLabel } from "./format";
 import DeliveryEditor from "./DeliveryEditor";
@@ -85,6 +88,7 @@ function SaveCancel({ onSave, onCancel, saving }: { onSave: () => void; onCancel
 function Payment({ o, saving, save }: { o: CrmOrder; saving: boolean; save: (patch: OrderPatch) => void }) {
   const state = moneyState(o);
   const post = isPostMethod(o.method);
+  const byCard = postPayment(o) === "card";
   const small = "min-h-[40px] shrink-0 rounded-lg border border-[#D9D0BF] bg-white px-3 text-sm";
   if (o.paid) {
     return (
@@ -152,8 +156,9 @@ function Payment({ o, saving, save }: { o: CrmOrder; saving: boolean; save: (pat
   return (
     <div className="flex items-center justify-between gap-2 py-2.5">
       <div>
-        <div className="text-xs text-[#8A8275]">Клиент платит при получении</div>
-        <div className="text-base font-semibold">{amountDue(o)} лей</div>
+        <div className="text-xs text-[#8A8275]">{byCard ? "Клиент переведёт на карту по MIA" : "Клиент платит при получении"}</div>
+        <div className="text-base font-semibold">{byCard ? prepayAmount(o) : amountDue(o)} лей</div>
+        {byCard && <div className="text-sm text-[#5C564E]">Отправьте реквизиты</div>}
       </div>
       <button type="button" disabled={saving} onClick={() => save({ paid: true })} className={small}>
         💳 Оплатил на карту
@@ -335,8 +340,8 @@ export default function OrderSheet({
                   value={
                     <>
                       {orderPrice(o)} лей{o.price === null ? <span className="text-xs text-[#8A8275]"> · авто</span> : null}
-                      {o.method === "posta" && (
-                        <span className="block text-sm text-[#5C564E]">+ {POST_DELIVERY_FEE} доставка почтой = {amountDue(o)} лей</span>
+                      {deliveryFee(o.method) > 0 && (
+                        <span className="block text-sm text-[#5C564E]">+ {deliveryFee(o.method)} {o.method === "posta" ? "доставка почтой" : "курьер"} = {amountDue(o)} лей</span>
                       )}
                     </>
                   }
@@ -366,7 +371,7 @@ export default function OrderSheet({
                   onEdit={() => startEdit("date", { wantedDate: o.wantedDate ?? "", urgent: o.urgent })}
                 >
                   <input className={input} type="date" value={String(draft.wantedDate ?? "")} onChange={(e) => setDraft({ ...draft, wantedDate: e.target.value })} />
-                  {(o.method === "pickup" || o.method === "taxi") && (
+                  {(o.method === "pickup" || isCityDelivery(o.method)) && (
                     <label className="mt-2 flex min-h-[44px] items-center gap-3 text-sm">
                       <input type="checkbox" className="size-5 accent-[#191715]" checked={draft.urgent === true} onChange={(e) => setDraft({ ...draft, urgent: e.target.checked })} />
                       ⚡ Срочно (+{URGENT_PRICE} лей)
@@ -394,7 +399,7 @@ export default function OrderSheet({
                           {o.city ?? "⚠️ город не указан"}, отделение №{o.branch}
                         </span>
                       )}
-                      {o.method === "taxi" && <span className="block text-sm text-[#5C564E]">{o.address}</span>}
+                      {isCityDelivery(o.method) && <span className="block text-sm text-[#5C564E]">{o.address}</span>}
                     </>
                   }
                   editing={editing === "delivery"}

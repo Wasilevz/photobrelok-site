@@ -1,7 +1,7 @@
 // Supabase для CRM: только на сервере (сервисный ключ). Запрет владельца на удаления, кроме двух его решений:
 // purgeOrder (кнопка «Удалить заказ») и purgeOldPdfs (PDF старше недели, копия в Telegram). Загрузка PDF без перезаписи.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { type Costs, type CrmOrder, ZERO_COSTS, orderToRow, rowToOrder } from "./model.ts";
+import { type Costs, type CrmOrder, ZERO_COSTS, methodFromRow, orderToRow, rowToOrder } from "./model.ts";
 import type { CrmUser } from "./auth.ts";
 import type { ReportRow } from "./reports.ts";
 import type { Expense, ExpenseInput } from "./expenses.ts";
@@ -164,7 +164,7 @@ export async function reportRows(fromDay: string, toDay: string): Promise<Report
   for (let page = 0; page < 50; page++) {
     const { data, error } = await db()
       .from("crm_orders")
-      .select("code, created_at, stage_changed_at, qty, urgent, price, stage, method, boxes, extra_cost, money_at, returned_at")
+      .select("code, created_at, stage_changed_at, qty, urgent, price, stage, method, flags, boxes, extra_cost, money_at, returned_at")
       .is("deleted_at", null)
       .or(
         [
@@ -180,7 +180,7 @@ export async function reportRows(fromDay: string, toDay: string): Promise<Report
     for (const r of data ?? []) {
       rows.push({
         code: r.code, createdAt: r.created_at, stageChangedAt: r.stage_changed_at, qty: r.qty, urgent: r.urgent,
-        price: r.price, stage: r.stage, method: r.method, boxes: r.boxes, extraCost: r.extra_cost,
+        price: r.price, stage: r.stage, method: methodFromRow(r), boxes: r.boxes, extraCost: r.extra_cost,
         moneyAt: r.money_at, returnedAt: r.returned_at,
       });
     }

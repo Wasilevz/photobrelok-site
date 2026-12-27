@@ -1,14 +1,15 @@
 // Модель заказа CRM: стадии и колонки доски, цена, сортировка, проверка правок менеджера.
 // Чистые функции без сети — их используют API, интерфейс и тесты.
 
-import type { DeliveryMethod, OrderFields } from "../order-fields.ts";
+import { type DeliveryMethod, type OrderFields, isCityDelivery } from "../order-fields.ts";
 import { earliestDate, isDay, isPostMethod, chisinauToday } from "../delivery-dates.ts";
+import { BASE_PRICE, DELIVERY_PRICE, EXTRA_PRICE, type PostPayment, URGENT_PRICE } from "../order-price.ts";
 import { formatMdPhone, normalizeMdPhone } from "../phone.ts";
 
 export type Stage = "new" | "production" | "ready" | "done";
 export const STAGES: Stage[] = ["new", "production", "ready", "done"];
 
-/** Колонки доски: «Готов» разделён по способу доставки (самовывоз/такси — выдача, почта — отправка). */
+/** Колонки доски: «Готов» разделён по способу доставки (самовывоз/курьер/такси — выдача, почта — отправка). */
 export type Column = "new" | "production" | "pickup" | "ship" | "done";
 export const COLUMNS: Column[] = ["new", "production", "pickup", "ship", "done"];
 
@@ -20,7 +21,7 @@ const COLUMN_LABEL: Record<Column, string> = {
   done: "✅ Завершён",
 };
 
-export const METHODS: DeliveryMethod[] = ["pickup", "posta", "novapost", "taxi", "later"];
+export const METHODS: DeliveryMethod[] = ["pickup", "courier", "posta", "novapost", "taxi", "later"];
 
 export type CrmOrder = {
   code: string;
@@ -94,21 +95,39 @@ export function prevStage(s: Stage): Stage | null {
   return i > 0 ? STAGES[i - 1] : null;
 }
 
-export const BASE_PRICE = 250;
-export const EXTRA_PRICE = 150;
-export const URGENT_PRICE = 100;
+export { BASE_PRICE, EXTRA_PRICE, URGENT_PRICE };
 
 export function orderPrice(o: Pick<CrmOrder, "qty" | "urgent" | "price">): number {
   if (o.price !== null) return o.price;
   return BASE_PRICE + EXTRA_PRICE * (o.qty - 1) + (o.urgent ? URGENT_PRICE : 0);
 }
 
-/** Доставка Poșta Moldovei: всегда добавляется к сумме, которую платит клиент. */
-export const POST_DELIVERY_FEE = 30;
+/** Доставка, которую клиент платит нам вместе с заказом. Nova Poshta и такси он оплачивает им самим. */
+export function deliveryFee(method: DeliveryMethod): number {
+  return method === "posta" || method === "courier" ? DELIVERY_PRICE[method] : 0;
+}
 
-/** Сколько платит клиент: цена заказа + 30 лей за доставку почтой Молдовы. */
+/** Сколько платит клиент: цена заказа + доставка почтой Молдовы (30 лей) или нашим курьером (100 лей). */
 export function amountDue(o: Pick<CrmOrder, "qty" | "urgent" | "price" | "method">): number {
-  return orderPrice(o) + (o.method === "posta" ? POST_DELIVERY_FEE : 0);
+  return orderPrice(o) + deliveryFee(o.method);
+}
+
+// Выбор клиента в форме хранится метками в flags: отдельной колонки в базе нет.
+const PAYMENT_FLAG: Record<PostPayment, string> = { card: "pay_card", mail: "pay_mail" };
+
+export function paymentFlags(pay: PostPayment | undefined): string[] {
+  return pay ? [PAYMENT_FLAG[pay]] : [];
+}
+
+/** Как клиент собирался платить за посылку: null — не почта или заказ до появления выбора в форме. */
+export function postPayment(o: Pick<CrmOrder, "method" | "flags">): PostPayment | null {
+  if (!isPostMethod(o.method)) return null;
+  return o.flags.includes(PAYMENT_FLAG.card) ? "card" : o.flags.includes(PAYMENT_FLAG.mail) ? "mail" : null;
+}
+
+/** Сколько клиент переводит нам на карту: цена и любая доставка, включая Nova Poshta. */
+export function prepayAmount(o: Pick<CrmOrder, "qty" | "urgent" | "price" | "method">): number {
+  return orderPrice(o) + DELIVERY_PRICE[o.method];
 }
 
 /** Деньги по заказу: none — ещё не время (не выдан/не отправлен), pending — отправлен почтой, ждём деньги. */
@@ -321,7 +340,7 @@ export function applyPatch(current: CrmOrder, patch: OrderPatch, now: Date): Pat
     if (next.method !== "posta") next.postalCode = next.district = next.street = null;
     if (!isPostMethod(next.method)) next.city = null;
     if (next.method !== "novapost") next.branch = null;
-    if (next.method !== "taxi") next.address = null;
+    if (!isCityDelivery(next.method)) next.address = null;
     if (!isPostMethod(next.method)) next.track = null;
   }
   if (next.track && !isPostMethod(next.method)) return fail("Трек-код — только для отправки почтой");
@@ -329,7 +348,7 @@ export function applyPatch(current: CrmOrder, patch: OrderPatch, now: Date): Pat
   // Обязательные поля способа проверяем, только когда правят доставку: правка имени у старого
   // заказа с неполным адресом не должна блокироваться.
   if (DELIVERY_KEYS.some((k) => k in patch)) {
-    if (next.urgent && isPostMethod(next.method)) return fail("Срочно — только самовывоз или такси");
+    if (next.urgent && isPostMethod(next.method)) return fail("Срочно — только самовывоз, курьер или такси");
     if (next.method === "posta" && (!next.postalCode || !next.city || !next.district)) {
       return fail("Для почты нужны: индекс, город, район");
     }
@@ -338,7 +357,7 @@ export function applyPatch(current: CrmOrder, patch: OrderPatch, now: Date): Pat
     if (next.method === "novapost" && !next.city && ("method" in patch || "city" in patch || "branch" in patch)) {
       return fail("Для Nova Poshta нужен город");
     }
-    if (next.method === "taxi" && !next.address) return fail("Для такси нужен адрес");
+    if (isCityDelivery(next.method) && !next.address) return fail(next.method === "taxi" ? "Для такси нужен адрес" : "Для курьера нужен адрес");
   }
 
   const warnings: string[] = [];
@@ -404,13 +423,25 @@ const COLUMN_MAP: [keyof CrmOrder, string][] = [
   ["boxes", "boxes"], ["extraCost", "extra_cost"], ["moneyAt", "money_at"], ["returnedAt", "returned_at"], ["paid", "paid"], ["deletedAt", "deleted_at"], ["track", "track"],
 ];
 
+/**
+ * Таблица crm_orders допускает только прежние способы (check в миграции crm.sql), поэтому курьер хранится
+ * как taxi с меткой в flags. Метка живёт только в базе: в CrmOrder это обычный method "courier" без неё.
+ */
+const COURIER_FLAG = "courier";
+
+export function methodFromRow(row: { method?: unknown; flags?: unknown }): DeliveryMethod {
+  const courier = row.method === "taxi" && Array.isArray(row.flags) && row.flags.includes(COURIER_FLAG);
+  return courier ? "courier" : (row.method as DeliveryMethod);
+}
+
 export function rowToOrder(row: Record<string, unknown>): CrmOrder {
   const o = {} as Record<string, unknown>;
   for (const [camel, snake] of COLUMN_MAP) o[camel] = row[snake] ?? null;
   o.urgent = o.urgent === true;
   o.paid = o.paid === true;
   o.qty = typeof o.qty === "number" ? o.qty : 1;
-  o.flags = Array.isArray(o.flags) ? o.flags : [];
+  o.method = methodFromRow(row) ?? null;
+  o.flags = Array.isArray(o.flags) ? o.flags.filter((f) => f !== COURIER_FLAG) : [];
   o.lang = o.lang === "ro" ? "ro" : "ru";
   o.tgChatId = o.tgChatId === null ? null : Number(o.tgChatId);
   o.commentsCount = typeof row.comments_count === "number" ? row.comments_count : 0;
@@ -418,10 +449,15 @@ export function rowToOrder(row: Record<string, unknown>): CrmOrder {
   return o as CrmOrder;
 }
 
+/** Меняется method — передавайте и flags: способ хранится в обоих (см. COURIER_FLAG). */
 export function orderToRow(o: Partial<CrmOrder>): Record<string, unknown> {
   const row: Record<string, unknown> = {};
   for (const [camel, snake] of COLUMN_MAP) {
     if (camel in o) row[snake] = o[camel];
+  }
+  if (o.method === "courier") {
+    row.method = "taxi";
+    row.flags = [...(o.flags ?? []), COURIER_FLAG];
   }
   return row;
 }

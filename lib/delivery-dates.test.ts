@@ -5,9 +5,11 @@ import {
   chisinauToday,
   earliestDate,
   formatDay,
+  longDay,
   parseManagerDate,
   shipBy,
   urgentOpen,
+  weekdayIndex,
   validateWanted,
   readOrderDate,
 } from "./delivery-dates.ts";
@@ -23,12 +25,24 @@ test("самовывоз: заказ 17.11 — получить не раньш�
   assert.equal(validateWanted({ method: "pickup", wantedDate: "2026-11-18", urgent: false, now: at("2026-11-17T10:00:00Z") }), "too_early");
   assert.equal(validateWanted({ method: "pickup", wantedDate: "2026-11-19", urgent: false, now: at("2026-11-17T10:00:00Z") }), null);
 });
-test("post: Monday order -> receive from Saturday", () =>
-  assert.equal(earliestDate("posta", at("2026-11-16T10:00:00Z")), "2026-11-21"));
-test("post: Friday order -> receive from next Friday", () =>
-  assert.equal(earliestDate("novapost", at("2026-11-20T10:00:00Z")), "2026-11-27"));
-test("post: Saturday order counts workdays from Monday", () =>
-  assert.equal(shipBy(at("2026-11-21T10:00:00Z")), "2026-11-24"));
+test("почта: Poșta Moldovei — через 5 дней, Nova Poshta — через 4, выходные считаются", () => {
+  assert.equal(earliestDate("posta", at("2026-11-20T10:00:00Z")), "2026-11-25");
+  assert.equal(earliestDate("novapost", at("2026-11-20T10:00:00Z")), "2026-11-24");
+  assert.equal(earliestDate("courier", at("2026-11-20T10:00:00Z")), "2026-11-22");
+  assert.equal(validateWanted({ method: "novapost", wantedDate: "2026-11-23", urgent: false, now: at("2026-11-20T10:00:00Z") }), "too_early");
+  assert.equal(validateWanted({ method: "novapost", wantedDate: "2026-11-24", urgent: false, now: at("2026-11-20T10:00:00Z") }), null);
+});
+test("отправить до: за 3 дня для Poșta Moldovei, за 2 для Nova Poshta", () => {
+  assert.equal(shipBy("posta", "2026-11-25"), "2026-11-22");
+  assert.equal(shipBy("novapost", "2026-11-24"), "2026-11-22");
+  assert.equal(shipBy("pickup", "2026-11-24"), undefined);
+});
+test("дата словами", () => {
+  assert.equal(longDay("2026-12-31", "ru"), "31 декабря, четверг");
+  assert.equal(longDay("2027-01-01", "ro"), "1 ianuarie, vineri");
+  assert.equal(weekdayIndex("2026-12-28"), 0);
+  assert.equal(weekdayIndex("2026-12-27"), 6);
+});
 test("переход на летнее время не сдвигает даты", () => {
   assert.equal(earliestDate("pickup", at("2026-03-28T22:30:00Z")), "2026-03-31"); // 00:30 29.03 по Кишинёву
   assert.equal(addDays("2026-10-24", 1), "2026-10-25");

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import ImageCropper from "@/components/ImageCropper";
 import OrderModal from "@/components/OrderModal";
-import type { DeliveryData, UploadProgress } from "@/components/OrderModal";
+import type { OrderFormData, UploadProgress } from "@/components/OrderModal";
 import { useRouter } from 'next/navigation';
 import { useLanguage } from "@/context/LanguageContext";
 import { telegramLink } from "@/lib/contacts";
@@ -493,7 +493,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
     setSelectedSlot((prev) => (prev === index ? null : prev));
   };
 
-  const handleFinalSubmit = async (userData: { name: string; phone: string; delivery: DeliveryData; marketingConsent: boolean; second: boolean; website: string; wantedDate: string; urgent: boolean }) => {
+  const handleFinalSubmit = async (userData: OrderFormData) => {
     setIsSubmitting(true);
     setShowError(null);
     setTelegramFallback(null);
@@ -615,8 +615,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
           source: readSource(),
           delivery: userData.delivery,
           metaEventIds,
-          marketingConsent: userData.marketingConsent,
-          second: userData.second,
+          payment: userData.payment,
           website: userData.website,
           wantedDate: userData.wantedDate,
           urgent: userData.urgent,
@@ -649,8 +648,8 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
       setSelectedSlot(null);
       setIsModalOpen(false);
       setTelegramFallback(null);
-      // Если второй брелок уже выбран в форме, страница спасибо не предлагает его повторно
-      router.push(`/thanks?orderId=${orderId}${userData.second ? "&second=1" : ""}`);
+      // Кто платит на карту, на странице «Спасибо» не должен видеть «оплата при получении»
+      router.push(`/thanks?orderId=${orderId}${userData.payment === "card" ? "&pay=card" : ""}`);
 
     } catch (err: unknown) {
       setUploadProgress(null);
@@ -838,7 +837,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
             <div
               className="pb-film-track relative flex items-center rounded-l-[10px] shrink-0"
             >
-              {/* Кольцо брелока — слева, как отверстие на настоящей плёнке (PDF: 5.3mm) */}
+              {/* Кольцо брелка — слева, как отверстие на настоящей плёнке (PDF: 5.3mm) */}
               <div className="absolute left-[10px] top-1/2 -translate-y-1/2 z-10 w-[34px] h-[34px] sm:w-[40px] sm:h-[40px] rounded-full overflow-hidden pointer-events-none opacity-95">
                 <Image
                   src="/ring.png"
@@ -910,7 +909,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
             </div>
           </div>
 
-          {/* Горловина: плёнка мягко уходит в корпус брелока */}
+          {/* Горловина: плёнка мягко уходит в корпус брелка */}
           <div
             className="pb-film-throat pb-throat pointer-events-none absolute z-10"
             style={{
@@ -935,7 +934,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
             }}
           />
 
-          {/* Катушка Kodak — корпус брелока. Высота ≈ 2× ширины плёнки, чтобы читалась как цельный объект */}
+          {/* Катушка Kodak — корпус брелка. Высота ≈ 2× ширины плёнки, чтобы читалась как цельный объект */}
           <div
             className="pb-canister pointer-events-none absolute z-20"
             style={{
@@ -945,7 +944,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
           >
             <Image
               src="/kodak.png"
-              alt="Катушка Kodak — корпус брелока"
+              alt="Катушка Kodak — корпус брелка"
               width={379}
               height={658}
               priority
@@ -1023,7 +1022,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
         {!compact && (
           <p className="text-center text-[12px] text-[#6B6560] mt-3">
             {lang === "ru"
-              ? "Плёнка с фото наматывается внутрь катушки — как в настоящем брелоке"
+              ? "Плёнка с фото наматывается внутрь катушки — как в настоящем брелке"
               : "Filmul cu poze se învârte în interiorul casetei — ca la brelocul real"}
           </p>
         )}
@@ -1106,8 +1105,8 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
               {count >= 6 && (
                 <p className="text-center text-[12px] text-gray-600 mt-2">
                   {lang === "ru"
-                    ? "Макет бесплатно. Платите при получении."
-                    : "Machetă gratuită. Plătești la primire."}
+                    ? "Макет бесплатно. Сейчас платить не нужно."
+                    : "Machetă gratuită. Acum nu plătești nimic."}
                 </p>
               )}
             </>

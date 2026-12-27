@@ -1,13 +1,14 @@
 // Telegram для заказов: темы группы, подпись нового заказа, второй брелок, вызов Bot API.
 // Используется формой заказа (app/api/order), страницей «спасибо» (app/api/telegram) и CRM (lib/crm).
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { EXTRA_PRICE, type PostPayment } from "./order-price.ts";
 import { type DeliveryMethod, fieldsFromCaption, replaceDelivery, setFieldLines } from "./order-fields.ts";
 
 export { type DeliveryMethod, buildDeliveryText, cleanText } from "./order-fields.ts";
 
 type Stage = "work" | "pickup" | "ship" | "done";
 
-const DELIVERY_METHODS: DeliveryMethod[] = ["pickup", "posta", "novapost", "taxi", "later"];
+const DELIVERY_METHODS: DeliveryMethod[] = ["pickup", "courier", "posta", "novapost", "taxi", "later"];
 
 export function isDeliveryMethod(value: unknown): value is DeliveryMethod {
   return DELIVERY_METHODS.includes(value as DeliveryMethod);
@@ -60,6 +61,20 @@ export function getOrderRecipients(): { chatId: string; threadId?: number }[] {
 
 /* ------------------------------ Текст заказа ------------------------------ */
 
+export const PAYMENT_PREFIX = "💳 Оплата:";
+
+/** Что клиент выбрал в форме для почты: кому слать реквизиты MIA и на какую сумму. */
+export function paymentLine(pay: PostPayment, amount: number): string {
+  return pay === "card"
+    ? `${PAYMENT_PREFIX} на карту по MIA, ${amount} лей. Отправить реквизиты`
+    : `${PAYMENT_PREFIX} на почте, комиссию платит клиент`;
+}
+
+/** Второй брелок меняет сумму перевода в подписи. */
+function shiftPayment(line: string, delta: number): string {
+  return line.startsWith(PAYMENT_PREFIX) ? line.replace(/\d+(?= лей)/, (n) => String(Number(n) + delta)) : line;
+}
+
 export function buildOrderCaption(o: {
   orderId: string;
   name: string;
@@ -70,8 +85,10 @@ export function buildOrderCaption(o: {
   urgent?: boolean;
   wantedDate?: string;
   shipBy?: string;
+  payment?: { pay: PostPayment; amount: number };
 }): string {
-  const base = `🔥 Новый заказ #${o.orderId}\n👤 Клиент: ${o.name}\n📞 Тел: ${o.phone}${o.langNote ?? ""}${o.sourceLine ? `\n${o.sourceLine}` : ""}`;
+  const payment = o.payment ? `\n${paymentLine(o.payment.pay, o.payment.amount)}` : "";
+  const base = `🔥 Новый заказ #${o.orderId}${payment}\n👤 Клиент: ${o.name}\n📞 Тел: ${o.phone}${o.langNote ?? ""}${o.sourceLine ? `\n${o.sourceLine}` : ""}`;
   const caption = replaceDelivery(base, o.deliveryBlock);
   if (!o.wantedDate && !o.urgent) return caption;
   // Срочность и дату ставит та же функция, что и правка в боте: вид подписи один.
@@ -142,12 +159,12 @@ export function withUpsell(caption: string): string {
     "Стоимость: 400 лей плюс доставка",
     UPSELL_RULE,
   ];
-  return [`${first}${UPSELL_TITLE_TAG}`, ...block, ...rest].join("\n").slice(0, 1000);
+  return [`${first}${UPSELL_TITLE_TAG}`, ...block, ...rest.map((l) => shiftPayment(l, EXTRA_PRICE))].join("\n").slice(0, 1000);
 }
 
 /** Убирает блок и тег второго брелка (клиент нажал случайно). Остальная подпись не меняется. */
 export function withoutUpsell(caption: string): string {
-  const lines = caption.split("\n");
+  const lines = caption.split("\n").map((l) => shiftPayment(l, -EXTRA_PRICE));
   if (lines[0]) lines[0] = lines[0].replace(UPSELL_TITLE_TAG, "");
   const start = lines.findIndex((l) => l.startsWith("━"));
   const end = start === -1 ? -1 : lines.findIndex((l, i) => i > start && l.startsWith("━"));

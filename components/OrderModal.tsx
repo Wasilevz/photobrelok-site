@@ -1,10 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
+"use client";
+
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { DeliveryMethod } from "@/lib/i18n";
-import WantedDatePicker, { type WantedValue } from "@/components/WantedDatePicker";
-import { earliestDate } from "@/lib/delivery-dates";
+import DateSheet from "@/components/DateSheet";
+import type { DeliveryMethod, FormMethod } from "@/lib/i18n";
+import { dayMonth, earliestDate, isPostMethod, longDay, urgentDate, urgentOpen, validateWanted } from "@/lib/delivery-dates";
+import { isDistrictCenter } from "@/lib/md-districts";
+import { BASE_PRICE, DELIVERY_PRICE, POST_COMMISSION, type PostPayment, URGENT_PRICE, priceRange } from "@/lib/order-price";
 import { formatMdPhone, normalizeMdPhone } from "@/lib/phone";
+import s from "./OrderModal.module.css";
 
 export interface DeliveryData {
   method: DeliveryMethod;
@@ -17,16 +22,27 @@ export interface DeliveryData {
   address?: string;
 }
 
+export interface OrderFormData {
+  name: string;
+  phone: string;
+  delivery: DeliveryData;
+  website: string;
+  wantedDate: string;
+  urgent: boolean;
+  /** Только для почты: перевод на карту или оплата на почте. */
+  payment?: PostPayment;
+}
+
 export interface UploadProgress {
   uploaded: number;
   total: number;
-  stage: 'uploading' | 'finishing';
+  stage: "uploading" | "finishing";
 }
 
 interface OrderModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: { name: string; phone: string; delivery: DeliveryData; marketingConsent: boolean; second: boolean; website: string; wantedDate: string; urgent: boolean }) => void;
+  onSubmit: (data: OrderFormData) => void;
   isSubmitting: boolean;
   uploadProgress?: UploadProgress | null;
   /** Ошибка отправки. Показывается внутри формы: окно поверх страницы закрывает всё, что вне его. */
@@ -37,87 +53,92 @@ interface OrderModalProps {
   onTelegramClick?: () => void;
 }
 
-type FieldKey = 'name' | 'phone' | 'surname' | 'postalCode' | 'city' | 'district' | 'novaPostBranch' | 'when' | 'taxiAddress' | 'consent';
-type Errors = Partial<Record<FieldKey, string>>;
+const METHODS: FormMethod[] = ["pickup", "courier", "posta", "novapost"];
+const MAP_URL = "https://www.google.com/maps/search/?api=1&query=Strada+Alexandru+Bernardazzi+64+Chisinau";
 
-// Порядок совпадает с порядком полей на экране: фокус уходит на первое с ошибкой
-const FIELD_ORDER: FieldKey[] = ['name', 'phone', 'surname', 'postalCode', 'district', 'city', 'novaPostBranch', 'when', 'taxiAddress', 'consent'];
-const FIELD_ID: Record<FieldKey, string> = {
-  name: 'customer-name',
-  phone: 'customer-phone',
-  surname: 'surname',
-  postalCode: 'postal-code',
-  district: 'district',
-  city: 'city',
-  novaPostBranch: 'novapost-branch',
-  when: 'wanted-date',
-  taxiAddress: 'taxi-address',
-  consent: 'consent-data',
+type TextKey = "address" | "city" | "index" | "district" | "street" | "branch" | "name" | "surname" | "phone";
+type ErrorKey = TextKey | "date" | "consent";
+type Errors = Partial<Record<ErrorKey, string>>;
+const EMPTY: Record<TextKey, string> = { address: "", city: "", index: "", district: "", street: "", branch: "", name: "", surname: "", phone: "" };
+
+/** 0 — способ, 1 — адрес и дата, 2 — контакты. */
+type Step = 0 | 1 | 2;
+
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const ICONS: Record<FormMethod, string[]> = {
+  pickup: ["M5 14v13h22V14M3 12l3-7h20l3 7c0 2-1.500 3.500-3.300 3.500S22.500 14 22.500 12c0 2-1.500 3.500-3.250 3.500S16 14 16 12c0 2-1.500 3.500-3.250 3.500S9.500 14 9.500 12c0 2-1.400 3.500-3.200 3.500S3 14 3 12z", "M13 27v-7h6v7"],
+  courier: ["M4.500 24a3.500 3.500 0 107 0 3.500 3.500 0 10-7 0M21.500 24a3.500 3.500 0 107 0 3.500 3.500 0 10-7 0", "M11.500 24h8c0-5 2-7 4-8L21 7h-4M4 19c1-3 3-4 6-4h5l2 5", "M4 6h9v9H4z"],
+  posta: ["M3 7h26v18H3z", "M3 8l13 10L29 8"],
+  novapost: ["M4 10l12-6 12 6v13l-12 6-12-6z", "M4 10l12 6 12-6M16 16v13M10 7l12 6"],
 };
 
-const inputBase =
-  'w-full bg-white border rounded-lg px-4 py-3 text-base text-[#191715] min-h-[48px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#191715]';
-const inputClass = (invalid: boolean) =>
-  `${inputBase} ${invalid ? 'border-[#B42318] border-2' : 'border-[#D9D0BF]'}`;
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
+function MethodIcon({ method }: { method: FormMethod }) {
   return (
-    <p id={id} role="alert" className="text-[#B42318] text-sm mt-1 flex gap-1.5">
-      <span aria-hidden="true">⚠</span>
-      <span>{message}</span>
-    </p>
+    <svg className={s.wayIcon} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      {ICONS[method].map((d) => <path key={d} d={d} />)}
+    </svg>
   );
+}
+
+function Tick({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M3 10.500l4.500 4.500L17 5.500" /></svg>
+  );
+}
+
+function Cross() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
+}
+
+/** «69123456» → «69 123 456». Пока номер не введён целиком, красим пробелами только обычный ввод без кода страны. */
+function prettyPhone(value: string): string {
+  const check = normalizeMdPhone(value);
+  if (check.ok) return formatMdPhone(check.digits).slice("+373 ".length);
+  const digits = value.replace(/\D/g, "");
+  if (digits.length > 8 || value.trim().startsWith("+") || digits.startsWith("0")) return value;
+  return [digits.slice(0, 2), digits.slice(2, 5), digits.slice(5)].filter(Boolean).join(" ");
 }
 
 export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, uploadProgress, submitError, telegramFallback, onDismissError, onTelegramClick }: OrderModalProps) {
   const { dict, lang } = useLanguage();
-  const d = dict.orderModal.delivery;
+  const t = dict.orderModal;
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-
-  // Самовывоз по умолчанию — форма не требует адреса, конверсия выше
-  const [method, setMethodState] = useState<'pickup' | 'posta' | 'novapost'>('pickup');
-  const [surname, setSurname] = useState('');
-  const [postalCode, setPostalCode] = useState('');
-  const [street, setStreet] = useState('');
-  const [city, setCity] = useState('');
-  const [district, setDistrict] = useState('');
-  const [novaPostBranch, setNovaPostBranch] = useState('');
-
-  // Желаемая дата; при срочном заказе — как получит: сам или такси
-  const [when, setWhen] = useState<WantedValue | null>(null);
-  const [urgentHow, setUrgentHow] = useState<'self' | 'taxi'>('self');
-  const [taxiAddress, setTaxiAddress] = useState('');
-
-  const [dataConsent, setDataConsent] = useState(false);
-  const [marketingConsent, setMarketingConsent] = useState(false);
-  // Второй такой же брелок со скидкой: по умолчанию выключено
-  const [second, setSecond] = useState(false);
-
+  const [step, setStep] = useState<Step>(0);
+  const [direction, setDirection] = useState<"" | "forward" | "back">("");
+  const [method, setMethod] = useState<FormMethod>("pickup");
+  const [text, setText] = useState(EMPTY);
+  // Район подставлен сам по райцентру: пока человек его не правил, меняется вместе с городом
+  const [districtAuto, setDistrictAuto] = useState(false);
+  const [date, setDate] = useState<string | null>(null);
+  const [urgent, setUrgent] = useState(false);
+  const [taxi, setTaxi] = useState(false);
+  const [pay, setPay] = useState<PostPayment>("card");
+  const [consent, setConsent] = useState(false);
+  const [website, setWebsite] = useState(""); // honeypot
   const [errors, setErrors] = useState<Errors>({});
-  const [website, setWebsite] = useState(''); // honeypot
+  const [now, setNow] = useState(() => new Date());
+  const [calendar, setCalendar] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const leaveRef = useRef<HTMLDialogElement>(null);
+  const goRef = useRef<HTMLButtonElement>(null);
   const submitErrorRef = useRef<HTMLDivElement>(null);
+  const pickedFrom = useRef<number | null>(null);
 
-  // Ошибка отправки появилась — прокручиваем к ней: форма длинная, кнопка и ошибка могут быть ниже экрана
-  useEffect(() => {
-    if (submitError) submitErrorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [submitError]);
+  const isPost = isPostMethod(method);
+  const isUrgent = urgent && !isPost;
+  const isTaxi = method === "pickup" && isUrgent && taxi;
 
-  const isDirty =
-    name.trim() !== '' || phone.trim() !== '' || surname !== '' || postalCode !== '' ||
-    street !== '' || city !== '' || district !== '' || novaPostBranch !== '' ||
-    when !== null || taxiAddress !== '' ||
-    dataConsent || marketingConsent || second;
+  /* ---------- окно ---------- */
 
+  const isDirty = step > 0 || consent || date !== null || Object.values(text).some((v) => v.trim() !== "");
   // Закрытие: не во время отправки; если что-то введено — спрашиваем, чтобы не потерять данные
   const requestClose = () => {
     if (isSubmitting) return;
-    if (isDirty && !window.confirm(dict.orderModal.unsavedConfirm)) return;
-    onClose();
+    if (isDirty) setLeaving(true);
+    else onClose();
   };
   const requestCloseRef = useRef(requestClose);
   useEffect(() => {
@@ -131,562 +152,512 @@ export default function OrderModal({ isOpen, onClose, onSubmit, isSubmitting, up
     const opener = document.activeElement as HTMLElement | null;
     // showModal(): нативная ловушка фокуса, inert-фон, Escape и возврат на активный элемент
     if (!dialog.open) dialog.showModal();
-    // Фокус на заголовок диалога (на мобильных не открываем клавиатуру автоматически)
-    const title = dialog.querySelector<HTMLElement>('#order-modal-title');
-    title?.focus();
+    // Фокус на заголовок (на мобильных не открываем клавиатуру автоматически)
+    dialog.querySelector<HTMLElement>("h2")?.focus();
 
     const onCancel = (e: Event) => {
-      e.preventDefault(); // Escape: решаем сами, чтобы не потерять введённое
+      if (e.target !== dialog) return; // Escape в календаре закрывает только календарь
+      e.preventDefault();
       requestCloseRef.current();
     };
-    dialog.addEventListener('cancel', onCancel);
+    dialog.addEventListener("cancel", onCancel);
 
     // Фон не должен прокручиваться под модалкой — иначе тапы «промахиваются» мимо полей
     const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
     return () => {
-      dialog.removeEventListener('cancel', onCancel);
+      dialog.removeEventListener("cancel", onCancel);
       if (dialog.open) dialog.close();
       document.body.style.overflow = prevOverflow;
       opener?.focus?.();
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (leaving && leaveRef.current && !leaveRef.current.open) leaveRef.current.showModal();
+  }, [leaving]);
+
+  // Ошибка отправки появилась — прокручиваем к ней
+  useEffect(() => {
+    if (submitError) submitErrorRef.current?.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
+  }, [submitError]);
+
+  // Новый экран: наверх и фокус на заголовок. Выбранный способ при этом доезжает со своего места в списке
+  const shownStep = useRef<Step>(0);
+  useLayoutEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.scrollTop = 0;
+    const target = dialog.querySelector<HTMLElement>("[data-focus]");
+    target?.focus({ preventScroll: true });
+    if (pickedFrom.current !== null && target?.animate && !calm()) {
+      target.animate([{ transform: `translateY(${pickedFrom.current - target.getBoundingClientRect().top}px)` }, { transform: "none" }], {
+        duration: 320,
+        easing: "cubic-bezier(.22,1,.36,1)",
+      });
+    }
+    pickedFrom.current = null;
+  }, [step]);
+
   if (!isOpen) return null;
 
-  const clearError = (key: FieldKey) =>
-    setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
-
-  const w = dict.orderModal.when;
-
-  // Смена способа: срочность — только у самовывоза, дата не может стать раньше ближайшей для нового способа
-  const setMethod = (next: 'pickup' | 'posta' | 'novapost') => {
-    setMethodState(next);
-    if (when && ((next !== 'pickup' && when.urgent) || (!when.urgent && when.date < earliestDate(next, new Date())))) {
-      setWhen(null);
-    }
-    if (next !== 'pickup') setUrgentHow('self');
+  const goTo = (next: Step) => {
+    if (isSubmitting || next === step) return;
+    setNow(new Date());
+    setErrors({});
+    onDismissError?.();
+    setDirection(next > step ? "forward" : "back");
+    setStep(next);
   };
 
-  const phoneProblem = (value: string): string | undefined => {
-    const check = normalizeMdPhone(value);
-    if (check.ok) return undefined;
-    if (check.reason === 'empty') return dict.orderModal.phoneRequired;
-    if (check.reason === 'foreign') return w.phoneForeign;
-    return w.phoneDigits(check.count);
+  const pickMethod = (next: FormMethod, button: HTMLElement) => {
+    const at = new Date();
+    pickedFrom.current = button.getBoundingClientRect().top;
+    setMethod(next);
+    if (isPostMethod(next)) setUrgent(false);
+    if (date && date < earliestDate(next, at)) setDate(null);
+    setNow(at);
+    setErrors({});
+    setDirection("");
+    setStep(1);
   };
 
-  const isTaxi = method === 'pickup' && !!when?.urgent && urgentHow === 'taxi';
+  /* ---------- проверки ---------- */
 
-  const validate = (): Errors => {
-    const next: Errors = {};
-    if (!name.trim()) next.name = dict.orderModal.nameError;
-    const pp = phoneProblem(phone);
-    if (pp) next.phone = pp;
-    if (method === 'posta') {
-      if (!surname.trim()) next.surname = d.fieldRequired;
-      if (!postalCode.trim()) next.postalCode = d.fieldRequired;
-      else if (!/^\d{4}$/.test(postalCode.trim())) next.postalCode = w.postalCodeError;
-      if (!district.trim()) next.district = d.fieldRequired;
-      if (!city.trim()) next.city = d.fieldRequired;
-    }
-    if (method === 'novapost') {
-      if (!city.trim()) next.city = d.fieldRequired;
-      if (!novaPostBranch.trim()) next.novaPostBranch = d.fieldRequired;
-    }
-    if (!when) next.when = w.chooseDate;
-    if (isTaxi && !taxiAddress.trim()) next.taxiAddress = d.fieldRequired;
-    if (!dataConsent) next.consent = dict.orderModal.consent.requiredHint;
-    return next;
+  const check: Record<TextKey, () => string | undefined> = {
+    address: () => (text.address.trim() ? undefined : t.place.addressError),
+    city: () => (text.city.trim() ? undefined : t.place.cityError),
+    index: () => (/^\d{4}$/.test(text.index) ? undefined : t.place.indexError),
+    district: () => (text.district.trim() ? undefined : t.place.districtError),
+    street: () => undefined,
+    branch: () => (text.branch.trim() ? undefined : t.place.branchError),
+    name: () => (text.name.trim() ? undefined : t.contacts.nameError),
+    surname: () => (text.surname.trim() ? undefined : t.contacts.surnameError),
+    phone: () => {
+      const result = normalizeMdPhone(text.phone);
+      if (result.ok) return undefined;
+      if (result.reason === "empty") return t.contacts.phoneRequired;
+      return result.reason === "foreign" ? t.contacts.phoneForeign : t.contacts.phoneDigits(result.count);
+    },
   };
+
+  /** Показывает ошибки и ставит фокус на первую: скринридер прочитает её через aria-describedby. */
+  const showErrors = (found: [ErrorKey, string | undefined][]): boolean => {
+    const bad = found.filter((x): x is [ErrorKey, string] => !!x[1]);
+    setErrors(Object.fromEntries(bad));
+    if (bad.length === 0) return false;
+    const el = document.getElementById(`of-${bad[0][0]}`);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
+    if (!calm()) goRef.current?.animate?.([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], 280);
+    return true;
+  };
+
+  const placeFields: TextKey[] =
+    method === "posta" ? ["city", "index", "district"] : method === "novapost" ? ["city", "branch"] : method === "courier" ? ["address"] : [];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || step === 0) return;
 
-    const found = validate();
-    setErrors(found);
-    const first = FIELD_ORDER.find((k) => found[k]);
-    if (first) {
-      // Фокус на первое поле с ошибкой: скринридер прочитает её через aria-describedby
-      const el = document.getElementById(FIELD_ID[first]);
-      el?.focus();
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (step === 1) {
+      const wanted: [ErrorKey, string | undefined] = ["date", date || isUrgent ? undefined : t.when.chooseError];
+      const fields = placeFields.map((k): [ErrorKey, string | undefined] => [k, check[k]()]);
+      // Адрес такси стоит под датой, остальные поля — над ней
+      if (!showErrors([...fields, wanted, ...(isTaxi ? [["address", check.address()] as [ErrorKey, string | undefined]] : [])])) goTo(2);
       return;
     }
 
+    const fields: TextKey[] = method === "posta" ? ["name", "surname", "phone"] : ["name", "phone"];
+    if (showErrors([...fields.map((k): [ErrorKey, string | undefined] => [k, check[k]()]), ["consent", consent ? undefined : t.consent.error]])) return;
+
+    // Форма могла простоять открытой до полуночи или до 18:00: просроченный день лучше поменять здесь, чем получить отказ
+    const at = new Date();
+    const wantedDate = isUrgent ? urgentDate(now) : date;
+    if (!wantedDate || validateWanted({ method, wantedDate, urgent: isUrgent, now: at, graceMinutes: 30 })) {
+      setDate(null);
+      setUrgent(false);
+      goTo(1);
+      setErrors({ date: t.when.expired });
+      return;
+    }
+
+    const v = (k: TextKey) => text[k].trim();
     const delivery: DeliveryData =
-      method === 'posta'
-        ? { method, surname: surname.trim(), postalCode: postalCode.trim(), street: street.trim(), city: city.trim(), district: district.trim() }
-        : method === 'novapost'
-          ? { method, city: city.trim(), novaPostBranch: novaPostBranch.trim() }
-          : isTaxi
-            ? { method: 'taxi', address: taxiAddress.trim() }
-            : { method };
-
-    const fullName = method === 'posta' && surname.trim()
-      ? `${name.trim()} ${surname.trim()}`
-      : name.trim();
-
-    const phoneCheck = normalizeMdPhone(phone);
-    const fullPhone = phoneCheck.ok ? formatMdPhone(phoneCheck.digits) : phone.trim();
-    onSubmit({ name: fullName, phone: fullPhone, delivery, marketingConsent, second, website, wantedDate: when!.date, urgent: when!.urgent });
+      method === "posta"
+        ? { method, surname: v("surname"), postalCode: v("index"), street: v("street"), city: v("city"), district: v("district") }
+        : method === "novapost"
+          ? { method, city: v("city"), novaPostBranch: v("branch") }
+          : method === "courier"
+            ? { method, address: v("address") }
+            : isTaxi
+              ? { method: "taxi", address: v("address") }
+              : { method };
+    const phone = normalizeMdPhone(text.phone);
+    onDismissError?.();
+    onSubmit({
+      name: method === "posta" ? `${v("name")} ${v("surname")}` : v("name"),
+      phone: phone.ok ? formatMdPhone(phone.digits) : v("phone"),
+      delivery,
+      website,
+      wantedDate,
+      urgent: isUrgent,
+      ...(isPost ? { payment: pay } : {}),
+    });
   };
 
-  const methodCardClass =
-    'w-full text-left px-3 py-3 rounded-xl border-2 transition-colors flex items-center justify-between gap-2 min-w-0 min-h-[48px] cursor-pointer border-[#D9D0BF] bg-white hover:border-[#191715] has-[:checked]:border-[#191715] has-[:checked]:bg-[#FFC400]/35 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#191715]';
+  /* ---------- поля ---------- */
 
-  const smallInput = (key: FieldKey) => inputClass(!!errors[key]);
-  const describedBy = (key: FieldKey, hintId?: string) =>
-    [errors[key] ? `${FIELD_ID[key]}-err` : null, hintId ?? null].filter(Boolean).join(' ') || undefined;
+  const change = (key: TextKey, value: string) => {
+    if (key === "index") value = value.replace(/\D/g, "").slice(0, 4);
+    const next = { ...text, [key]: value };
+    if (key === "district") setDistrictAuto(false);
+    if (key === "city" && method === "posta" && (districtAuto || !text.district)) {
+      const auto = isDistrictCenter(value);
+      setDistrictAuto(auto);
+      next.district = auto ? value.trim() : "";
+    }
+    setText(next);
+    setErrors((prev) => (prev[key] || (key === "city" && prev.district) ? { ...prev, [key]: undefined, ...(next.district ? { district: undefined } : {}) } : prev));
+  };
 
-  // Одно поле на оба способа почты: введённый город не теряется при переключении
-  const cityField = (
-    <div>
-      <label htmlFor="city" className="block text-[#5C564E] text-sm mb-1">{d.cityLabel}</label>
-      <input
-        id="city"
-        name="f_ct"
-        autoComplete="off"
-        enterKeyHint="next"
-        type="text"
-        required
-        value={city}
-        onChange={(e) => { setCity(e.target.value); clearError('city'); }}
-        aria-invalid={!!errors.city}
-        aria-describedby={describedBy('city')}
-        placeholder={d.cityPlaceholder}
-        className={smallInput('city')}
-      />
-      <FieldError id="city-err" message={errors.city} />
-    </div>
+  // Enter переводит на следующее поле, а не отправляет форму
+  const onInputKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const inputs = Array.from(dialogRef.current?.querySelectorAll<HTMLInputElement>("input[data-field]") ?? []);
+    const next = inputs[inputs.indexOf(e.currentTarget) + 1];
+    if (next) next.focus();
+    else e.currentTarget.blur();
+  };
+
+  const field = (
+    key: TextKey,
+    label: string,
+    placeholder: string,
+    o: { prefix?: string; mode?: "numeric" | "tel"; max?: number; last?: boolean; optional?: boolean } = {},
+  ) => {
+    const error = errors[key];
+    const filled = !o.optional && !!text[key].trim() && !check[key]();
+    return (
+      <div className={`${s.field} ${error ? s.bad : ""} ${filled ? s.ok : ""} ${key === "index" ? s.index : key === "phone" ? s.phone : ""}`}>
+        <label htmlFor={`of-${key}`} className={s.label}>{label}</label>
+        {o.prefix && <span aria-hidden="true" className={s.prefix}>{o.prefix}</span>}
+        <input
+          id={`of-${key}`}
+          data-field=""
+          // Имя без смысла: подсказки браузера заполняли поля чужими данными
+          name={`f_${key.slice(0, 2)}x`}
+          autoComplete="off"
+          type={o.mode === "tel" ? "tel" : "text"}
+          inputMode={o.mode}
+          enterKeyHint={o.last ? "done" : "next"}
+          maxLength={o.max ?? 80}
+          value={text[key]}
+          placeholder={placeholder}
+          required={!o.optional}
+          aria-invalid={!!error}
+          aria-label={o.prefix ? `${label} ${o.prefix}` : undefined}
+          aria-describedby={error ? `of-${key}-err` : undefined}
+          onKeyDown={onInputKey}
+          onChange={(e) => {
+            const el = e.target;
+            const typedAtEnd = el.selectionStart === el.value.length && !(e.nativeEvent as InputEvent).inputType?.startsWith("delete");
+            change(key, key === "phone" && typedAtEnd ? prettyPhone(el.value) : el.value);
+          }}
+          onBlur={() => {
+            if ((key === "phone" || key === "index") && text[key]) setErrors((prev) => ({ ...prev, [key]: check[key]() }));
+          }}
+        />
+        {!o.optional && <Tick className={s.tick} />}
+        {error && <p id={`of-${key}-err`} role="alert" className={s.error}>{error}</p>}
+      </div>
+    );
+  };
+
+  /* ---------- суммы ---------- */
+
+  const deliveryPrice = DELIVERY_PRICE[method];
+  const total = BASE_PRICE + deliveryPrice + (isUrgent ? URGENT_PRICE : 0);
+  const commission = isPostMethod(method) ? POST_COMMISSION[method] : null;
+  const fee = commission ? priceRange(commission) : "";
+  const cardSum = t.lei(total);
+  const mailSum = commission ? t.lei(priceRange([total + commission[0], total + commission[1]])) : cardSum;
+  const payText = !isPost ? t.pay.onReceipt(cardSum) : pay === "card" ? t.pay.totalCard(cardSum) : t.pay.totalMail(mailSum);
+  const priceLabel = (m: FormMethod) => (DELIVERY_PRICE[m] ? t.lei(DELIVERY_PRICE[m]) : t.free);
+  const chosenDay = isUrgent ? urgentDate(now) : date;
+
+  const where = isTaxi
+    ? `${t.pay.taxi}, ${text.address.trim()}`
+    : `${t.way.names[method]}, ${method === "pickup" ? "Bernardazzi 64" : text.address.trim()}`;
+
+  const progressText = !uploadProgress ? t.submitting : uploadProgress.stage === "finishing" ? t.finishing : t.uploading(uploadProgress.uploaded, uploadProgress.total);
+  const progressPart = !uploadProgress ? 0 : uploadProgress.stage === "finishing" ? 1 : uploadProgress.uploaded / (uploadProgress.total + 1);
+
+  /* ---------- экраны ---------- */
+
+  const wayScreen = (
+    <>
+      <div className={s.head}><h2 id="order-modal-title" tabIndex={-1} data-focus="">{t.way.title}</h2></div>
+      <ul className={s.ways}>
+        {METHODS.map((m) => (
+          <li key={m}>
+            <button type="button" className={s.way} data-way={m} onClick={(e) => pickMethod(m, e.currentTarget)}>
+              <MethodIcon method={m} />
+              <span><b>{t.way.names[m]}</b><small>{t.way.hints[m]}</small></span>
+              <span className={`${s.price} ${DELIVERY_PRICE[m] ? "" : s.free}`}>{priceLabel(m)}</span>
+              <svg className={s.chevron} viewBox="0 0 12 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 3l7 7-7 7" /></svg>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className={s.foot}>{t.way.postNote}</p>
+    </>
   );
 
-  const progressText =
-    uploadProgress?.stage === 'finishing'
-      ? (lang === 'ru' ? 'Оформляем заказ...' : 'Finalizăm comanda...')
-      : uploadProgress && uploadProgress.total > 0
-        ? (lang === 'ru'
-            ? `Загрузка фото: ${uploadProgress.uploaded} из ${uploadProgress.total}`
-            : `Se încarcă pozele: ${uploadProgress.uploaded} din ${uploadProgress.total}`)
-        : (lang === 'ru' ? 'Подготовка к отправке...' : 'Pregătire pentru trimitere...');
+  const placeScreen = (
+    <>
+      <div className={`${s.head} ${s.headSel}`}>
+        <button type="button" className={s.picked} data-focus="" onClick={() => goTo(0)} aria-label={`${t.way.names[method]}. ${t.change}`}>
+          <MethodIcon method={method} />
+          <span><b>{t.way.names[method]}</b><u>{t.change}</u></span>
+          <span className={s.price}>{priceLabel(method)}</span>
+        </button>
+        {method === "pickup" && (
+          <div className={`${s.plate} ${s.up}`}>
+            <p>{t.place.pickupHere}</p>
+            <strong>{t.place.pickupAddress}</strong>
+            <p className={s.hours}><b>{t.place.pickupHours}</b>{t.place.pickupDays}</p>
+            <a href={MAP_URL} target="_blank" rel="noopener noreferrer">{t.place.map}</a>
+          </div>
+        )}
+      </div>
 
-  return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="order-modal-title"
-      className="order-dialog m-auto w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border-2 border-[#191715] bg-[#FFFDF8] p-5 sm:p-8 text-[#191715] shadow-2xl backdrop:bg-[#191715]/70"
-    >
+      {method === "courier" && <div className={s.up}>{field("address", t.place.address, t.place.addressPlaceholder, { max: 150, last: true })}</div>}
+      {method === "posta" && (
+        <div className={s.up}>
+          <div className={s.two}>
+            {field("city", t.place.city, t.place.cityPlaceholder)}
+            {field("index", t.place.index, "2001", { prefix: "MD-", mode: "numeric", max: 8 })}
+          </div>
+          {field("district", t.place.district, t.place.districtPlaceholder)}
+          {field("street", t.place.street, t.place.streetPlaceholder, { optional: true, last: true, max: 100 })}
+        </div>
+      )}
+      {method === "novapost" && (
+        <div className={`${s.two} ${s.up}`}>
+          {field("city", t.place.city, t.place.cityPlaceholder)}
+          {field("branch", t.place.branch, "25", { mode: "numeric", last: true, max: 40 })}
+        </div>
+      )}
+
       <button
         type="button"
-        onClick={requestClose}
-        className="absolute top-3 right-3 text-[#5C564E] hover:text-[#191715] text-xl font-bold w-11 h-11 flex items-center justify-center rounded-full hover:bg-[#F5F1E8] transition-colors focus-visible:outline-3 focus-visible:outline-[#191715]"
-        aria-label={dict.orderModal.close}
+        id="of-date"
+        className={`${s.date} ${errors.date ? s.bad : ""}`}
+        aria-haspopup="dialog"
+        aria-describedby={errors.date ? "of-date-err" : undefined}
+        onClick={() => setCalendar(true)}
       >
-        <span aria-hidden="true">✕</span>
+        <span className={s.label}>{t.when.labels[method]}</span>
+        <b>{chosenDay ? longDay(chosenDay, lang) : t.when.choose}</b>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16M8 3v5M16 3v5" /></svg>
       </button>
+      {errors.date && <p id="of-date-err" role="alert" className={s.error}>{errors.date}</p>}
 
-      <h2 id="order-modal-title" tabIndex={-1} className="text-2xl font-bold text-[#191715] mb-2 pr-10 outline-none">{dict.orderModal.title}</h2>
-      <p className="text-[#5C564E] mb-6 text-sm">{dict.orderModal.subtitle}</p>
+      {!isPost && (urgentOpen(now) || urgent) && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={urgent}
+          className={s.urgent}
+          onClick={() => {
+            setUrgent(!urgent);
+            setTaxi(false);
+            setErrors((prev) => ({ ...prev, date: undefined }));
+          }}
+        >
+          <span><b>{t.when.urgent} <span>{t.when.urgentPrice}</span></b><small>{t.when.urgentHint}</small></span>
+          <span className={s.switch} aria-hidden="true" />
+        </button>
+      )}
+      {method === "pickup" && isUrgent && (
+        <div className={s.up}>
+          <div className={s.how} role="radiogroup" aria-label={t.when.howAria}>
+            <button type="button" role="radio" aria-checked={!taxi} onClick={() => setTaxi(false)}>{t.when.howSelf}</button>
+            <button type="button" role="radio" aria-checked={taxi} onClick={() => setTaxi(true)}>{t.when.howTaxi}</button>
+          </div>
+          {taxi && field("address", t.when.taxiAddress, t.place.addressPlaceholder, { max: 150, last: true })}
+        </div>
+      )}
+    </>
+  );
 
+  const payRow = (key: PostPayment, title: string, hint: string, sum: string) => (
+    <button type="button" role="radio" aria-checked={pay === key} className={s.pay} data-pay={key} onClick={() => setPay(key)}>
+      <span className={s.radio} aria-hidden="true" />
+      <span><b>{title}</b><small>{hint}</small></span>
+      <strong>{sum}</strong>
+    </button>
+  );
+
+  const contactsScreen = (
+    <>
+      <div className={s.head}><h2 id="order-modal-title" tabIndex={-1} data-focus="">{t.contacts.title}</h2></div>
+      {method === "posta" ? (
+        <div className={`${s.two} ${s.even}`}>
+          {field("name", t.contacts.name, t.contacts.namePlaceholder, { max: 40 })}
+          {field("surname", t.contacts.surname, t.contacts.surnamePlaceholder, { max: 40 })}
+        </div>
+      ) : (
+        field("name", t.contacts.name, t.contacts.namePlaceholder, { max: 60 })
+      )}
+      {field("phone", t.contacts.phone, "69 123 456", { prefix: "+373", mode: "tel", max: 20, last: true })}
+
+      {isPost ? (
+        <div className={s.bill}>
+          <h3 id="of-pay">{t.pay.title}</h3>
+          <div role="radiogroup" aria-labelledby="of-pay">
+            {payRow("card", t.pay.card, t.pay.cardHint, cardSum)}
+            {payRow("mail", t.pay.mail, t.pay.mailHint(fee), mailSum)}
+          </div>
+          <p className={s.mix}>
+            {pay === "card" ? t.pay.cardNote : t.pay.mailNote}<br />
+            {pay === "card" ? t.pay.cardSum(deliveryPrice) : t.pay.mailSum(deliveryPrice, fee)}{" "}
+            <button type="button" onClick={() => goTo(1)}>{t.way.names[method]}{date ? `, ${dayMonth(date, lang)}` : ""}</button>
+          </p>
+        </div>
+      ) : (
+        <div className={s.bill}>
+          <p className={s.row}><span>{t.pay.keychain}</span><b>{t.lei(BASE_PRICE)}</b></p>
+          <button type="button" className={s.row} onClick={() => goTo(1)}>
+            <span>{where}</span>
+            <b className={deliveryPrice || isTaxi ? "" : s.free}>{isTaxi ? t.pay.taxiPrice : priceLabel(method)}</b>
+          </button>
+          <button type="button" className={s.row} onClick={() => goTo(1)}>
+            <span>{chosenDay ? (isUrgent ? t.pay.urgentTomorrow(dayMonth(chosenDay, lang)) : longDay(chosenDay, lang)) : ""}</span>
+            <b>{isUrgent ? t.lei(URGENT_PRICE) : ""}</b>
+          </button>
+        </div>
+      )}
+
+      <div className={`${s.consent} ${errors.consent ? s.badConsent : ""}`}>
+        <input
+          id="of-consent"
+          type="checkbox"
+          checked={consent}
+          required
+          aria-invalid={!!errors.consent}
+          aria-describedby={errors.consent ? "of-consent-err" : undefined}
+          onChange={(e) => {
+            setConsent(e.target.checked);
+            setErrors((prev) => ({ ...prev, consent: undefined }));
+          }}
+        />
+        <span className={s.box} aria-hidden="true"><Tick /></span>
+        <span>
+          <label htmlFor="of-consent">{t.consent.label}</label>{" "}
+          <Link href="/privacy" target="_blank" rel="noopener noreferrer">{t.consent.link}</Link>
+        </span>
+      </div>
+      {errors.consent && <p id="of-consent-err" role="alert" className={s.error}>{errors.consent}</p>}
+      <p className={s.note}>{t.consent.photoNote}</p>
+
+      {submitError && !isSubmitting && (
+        <div ref={submitErrorRef} role="alert" className={s.fail}>
+          <div className={s.failTop}>
+            <span>{submitError}</span>
+            {onDismissError && <button type="button" className={s.icon} onClick={onDismissError} aria-label={t.close}><Cross /></button>}
+          </div>
+          {telegramFallback && (
+            <a href={telegramFallback} target="_blank" rel="noopener noreferrer" onClick={onTelegramClick}>{t.sendToTelegram}</a>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby={step === 1 ? undefined : "order-modal-title"} aria-label={step === 1 ? t.steps[1] : undefined} className={s.dialog}>
       {/* noValidate: все проверки и тексты ошибок — наши, на языке интерфейса */}
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} noValidate className={s.form}>
+        <header className={s.top}>
+          <div className={s.bar}>
+            <button type="button" className={`${s.icon} ${step === 0 ? s.hidden : ""}`} onClick={() => goTo((step - 1) as Step)} aria-label={t.back}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <ol className={s.film}>
+              {t.steps.map((label, i) => (
+                <li key={label} className={i < step ? s.was : i === step ? s.now : undefined}>
+                  <button
+                    type="button"
+                    disabled={i >= step || isSubmitting}
+                    onClick={() => goTo(i as Step)}
+                    aria-current={i === step ? "step" : undefined}
+                    aria-label={t.stepAria(i + 1, label, i < step)}
+                  >
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button type="button" className={s.icon} onClick={requestClose} aria-label={t.close}><Cross /></button>
+          </div>
+        </header>
+
         {/* Honeypot от ботов: скрыт от людей, скринридеров и автозаполнения */}
-        <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+        <div aria-hidden="true" style={{ position: "absolute", left: -9999, height: 0, width: 0, overflow: "hidden" }}>
           {/* Имя поля без смысла для автозаполнения: «website» браузеры заполняли у живых клиентов */}
           <input type="text" name="hp_x7q" id="hp_x7q" tabIndex={-1} autoComplete="new-password" data-lpignore="true" data-1p-ignore value={website} onChange={(e) => setWebsite(e.target.value)} />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="customer-name" className="block text-[#3D3832] text-sm mb-1">{dict.orderModal.nameLabel}</label>
-            <input
-              id="customer-name"
-              name="f_cn"
-              autoComplete="off"
-              enterKeyHint="next"
-              type="text"
-              required
-              maxLength={60}
-              value={name}
-              onChange={(e) => { setName(e.target.value); clearError('name'); }}
-              aria-invalid={!!errors.name}
-              aria-describedby={describedBy('name')}
-              className={inputClass(!!errors.name)}
-              placeholder={dict.orderModal.namePlaceholder}
-            />
-            <FieldError id="customer-name-err" message={errors.name} />
-          </div>
 
-          <div>
-            <label htmlFor="customer-phone" className="block text-[#3D3832] text-sm mb-1">{dict.orderModal.phoneLabel}</label>
-            <div className="flex items-stretch">
-            <span aria-hidden="true" className="flex items-center px-3 rounded-l-lg border border-r-0 border-[#D9D0BF] bg-[#F5F1E8] text-base text-[#3D3832] font-medium">+373</span>
-            <input
-              id="customer-phone"
-              name="f_cp"
-              autoComplete="off"
-              inputMode="tel"
-              enterKeyHint="next"
-              type="tel"
-              required
-              maxLength={20}
-              value={phone}
-              onChange={(e) => { setPhone(e.target.value); clearError('phone'); }}
-              onBlur={() => {
-                if (phone.trim()) setErrors((prev) => ({ ...prev, phone: phoneProblem(phone) }));
-              }}
-              aria-invalid={!!errors.phone}
-              aria-describedby={describedBy('phone', 'customer-phone-hint')}
-              aria-label={`${dict.orderModal.phoneLabel} +373`}
-              className={`${inputClass(!!errors.phone)} rounded-l-none`}
-              placeholder={dict.orderModal.phonePlaceholder}
-            />
-            </div>
-            <p id="customer-phone-hint" className="text-[#5C564E] text-xs mt-1">{dict.orderModal.phoneHint}</p>
-            <FieldError id="customer-phone-err" message={errors.phone} />
-          </div>
+        <div key={step} className={`${s.main} ${direction ? s[direction] : ""}`} inert={isSubmitting}>
+          {step === 0 ? wayScreen : step === 1 ? placeScreen : contactsScreen}
         </div>
 
-        {/* Способ получения: настоящие радиокнопки в fieldset */}
-        <fieldset className="min-w-0 border-0 p-0 m-0">
-          <legend className="block text-[#3D3832] text-sm mb-2 p-0">{d.label}</legend>
-          <div className="flex flex-col gap-2 sm:grid sm:grid-cols-3 sm:gap-2">
-            <label className={`${methodCardClass} sm:col-start-1 sm:row-start-1`}>
-              <input type="radio" name="delivery-method" value="posta" checked={method === 'posta'} onChange={() => setMethod('posta')} className="sr-only" />
-              <span className="text-[#191715] font-medium text-sm">{d.posta}</span>
-              <span className="text-[#5C564E] text-xs text-right">{d.postaPrice}</span>
-            </label>
-
-            {method === 'posta' && (
-              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 flex flex-col gap-3 sm:col-span-3 sm:row-start-2">
-                <div>
-                  <label htmlFor="surname" className="block text-[#5C564E] text-sm mb-1">{d.surnameLabel}</label>
-                  <input
-                    id="surname"
-                    name="f_sn"
-                    autoComplete="off"
-                    enterKeyHint="next"
-                    type="text"
-                    required
-                    value={surname}
-                    onChange={(e) => { setSurname(e.target.value); clearError('surname'); }}
-                    aria-invalid={!!errors.surname}
-                    aria-describedby={describedBy('surname')}
-                    placeholder={d.surnamePlaceholder}
-                    className={smallInput('surname')}
-                  />
-                  <FieldError id="surname-err" message={errors.surname} />
-                </div>
-                <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3">
-                  <div>
-                    <label htmlFor="postal-code" className="block text-[#5C564E] text-sm mb-1">{d.postalCodeLabel}</label>
-                    <div className="flex items-stretch">
-                    <span aria-hidden="true" className="flex items-center px-2.5 rounded-l-lg border border-r-0 border-[#D9D0BF] bg-[#F5F1E8] text-base text-[#3D3832] font-medium">MD-</span>
-                    <input
-                      id="postal-code"
-                      name="f_pc"
-                      autoComplete="off"
-                      inputMode="numeric"
-                      maxLength={4}
-                      enterKeyHint="next"
-                      type="text"
-                      required
-                      value={postalCode}
-                      onChange={(e) => { setPostalCode(e.target.value.replace(/\D/g, '').slice(0, 4)); clearError('postalCode'); }}
-                      aria-invalid={!!errors.postalCode}
-                      aria-describedby={describedBy('postalCode')}
-                      placeholder={d.postalCodePlaceholder}
-                      className={`${smallInput('postalCode')} rounded-l-none`}
-                    />
-                    </div>
-                    <FieldError id="postal-code-err" message={errors.postalCode} />
-                  </div>
-                  <div>
-                    <label htmlFor="district" className="block text-[#5C564E] text-sm mb-1">{d.districtLabel}</label>
-                    <input
-                      id="district"
-                      name="f_ds"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      type="text"
-                      required
-                      maxLength={80}
-                      value={district}
-                      onChange={(e) => { setDistrict(e.target.value); clearError('district'); }}
-                      aria-invalid={!!errors.district}
-                      aria-describedby={describedBy('district')}
-                      placeholder={d.districtPlaceholder}
-                      className={smallInput('district')}
-                    />
-                    <FieldError id="district-err" message={errors.district} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {cityField}
-                  <div>
-                    <label htmlFor="street" className="block text-[#5C564E] text-sm mb-1">{d.streetLabel}</label>
-                    <input
-                      id="street"
-                      name="f_st"
-                      autoComplete="off"
-                      enterKeyHint="done"
-                      type="text"
-                      value={street}
-                      onChange={(e) => setStreet(e.target.value)}
-                      placeholder={d.streetPlaceholder}
-                      className={inputClass(false)}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <label className={`${methodCardClass} sm:col-start-2 sm:row-start-1`}>
-              <input type="radio" name="delivery-method" value="novapost" checked={method === 'novapost'} onChange={() => setMethod('novapost')} className="sr-only" />
-              <span className="text-[#191715] font-medium text-sm">{d.novapost}</span>
-              <span className="text-[#5C564E] text-xs text-right">{d.novapostPrice}</span>
-            </label>
-
-            {method === 'novapost' && (
-              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:col-span-3 sm:row-start-2">
-                {cityField}
-                <div>
-                  <label htmlFor="novapost-branch" className="block text-[#5C564E] text-sm mb-1">{d.branchLabel}</label>
-                  <input
-                    id="novapost-branch"
-                    name="f_nb"
-                    autoComplete="off"
-                    inputMode="numeric"
-                    enterKeyHint="done"
-                    type="text"
-                    required
-                    value={novaPostBranch}
-                    onChange={(e) => { setNovaPostBranch(e.target.value); clearError('novaPostBranch'); }}
-                    aria-invalid={!!errors.novaPostBranch}
-                    aria-describedby={describedBy('novaPostBranch')}
-                    placeholder={d.branchPlaceholder}
-                    className={smallInput('novaPostBranch')}
-                  />
-                  <FieldError id="novapost-branch-err" message={errors.novaPostBranch} />
-                </div>
-              </div>
-            )}
-
-            <label className={`${methodCardClass} sm:col-start-3 sm:row-start-1`}>
-              <input type="radio" name="delivery-method" value="pickup" checked={method === 'pickup'} onChange={() => setMethod('pickup')} className="sr-only" />
-              <span className="text-[#191715] font-medium text-sm">{d.pickup}</span>
-              <span className="text-[#067647] text-xs text-right font-semibold">{d.pickupPrice}</span>
-            </label>
-
-            {method === 'pickup' && (
-              <div className="pb-panel-in pl-1 pr-1 pt-1 pb-2 text-sm text-[#5C564E] leading-relaxed sm:col-span-3 sm:row-start-2">
-                <span aria-hidden="true">📍 </span>{d.pickupAddress}<br />
-                <span aria-hidden="true">🕒 </span>{d.pickupHours}
-              </div>
-            )}
-          </div>
-        </fieldset>
-
-        <WantedDatePicker
-          key={method}
-          id={FIELD_ID.when}
-          method={method}
-          value={when}
-          onChange={(v) => { setWhen(v); clearError('when'); if (!v?.urgent) setUrgentHow('self'); }}
-          error={errors.when}
-        />
-
-        {method === 'pickup' && when?.urgent && (
-          <fieldset className="min-w-0 border-0 p-0 m-0 -mt-1">
-            <legend className="block text-[#3D3832] text-sm mb-2 p-0">{w.howTitle}</legend>
-            <div className="flex flex-col gap-2">
-              <label className={methodCardClass}>
-                <input type="radio" name="f_how" value="self" checked={urgentHow === 'self'} onChange={() => setUrgentHow('self')} className="sr-only" />
-                <span className="text-[#191715] font-medium text-sm">{w.howSelf}</span>
-              </label>
-              <label className={methodCardClass}>
-                <input type="radio" name="f_how" value="taxi" checked={urgentHow === 'taxi'} onChange={() => setUrgentHow('taxi')} className="sr-only" />
-                <span className="text-[#191715] font-medium text-sm">{w.howTaxi}</span>
-              </label>
-              {urgentHow === 'taxi' && (
-                <div className="pb-panel-in pl-1 pr-1 pt-1">
-                  <label htmlFor="taxi-address" className="block text-[#5C564E] text-sm mb-1">{w.addressLabel}</label>
-                  <input
-                    id="taxi-address"
-                    name="f_ta"
-                    autoComplete="off"
-                    enterKeyHint="done"
-                    type="text"
-                    maxLength={150}
-                    value={taxiAddress}
-                    onChange={(e) => { setTaxiAddress(e.target.value); clearError('taxiAddress'); }}
-                    aria-invalid={!!errors.taxiAddress}
-                    aria-describedby={describedBy('taxiAddress')}
-                    placeholder={w.addressPlaceholder}
-                    className={smallInput('taxiAddress')}
-                  />
-                  <FieldError id="taxi-address-err" message={errors.taxiAddress} />
-                </div>
+        {step > 0 && (
+          <div className={s.dock}>
+            {/* Не disabled при незаполненной форме: после нажатия видно, чего не хватает.
+                Во время отправки повтор блокирует aria-disabled, фокус при этом не теряется. */}
+            <button ref={goRef} type="submit" className={`${s.go} ${step === 2 ? s.final : ""}`} aria-disabled={isSubmitting}>
+              {isSubmitting && <i className={s.fill} style={{ transform: `scaleX(${progressPart})` }} />}
+              {step === 1 ? (
+                <><span>{t.next}</span><span>{t.lei(total)}</span></>
+              ) : (
+                <span role={isSubmitting ? "status" : undefined}>{isSubmitting ? progressText : <>{t.submit}<small>{payText}</small></>}</span>
               )}
-            </div>
-          </fieldset>
-        )}
-
-        <label className="flex items-start gap-3 cursor-pointer min-h-[44px] rounded-xl border border-[#D9D0BF] bg-white px-3 py-3 has-[:checked]:border-[#191715] has-[:checked]:bg-[#FFC400]/25">
-          <input
-            id="second-keychain"
-            type="checkbox"
-            checked={second}
-            onChange={(e) => setSecond(e.target.checked)}
-            className="mt-0.5 size-6 shrink-0 accent-[#191715] cursor-pointer"
-          />
-          <span className="text-sm leading-relaxed text-[#191715]">
-            <span className="font-semibold">{dict.orderModal.secondLabel}</span>
-            <span className="mt-0.5 block text-xs text-[#5C564E]">{dict.orderModal.secondHint}</span>
-          </span>
-        </label>
-
-        <fieldset className="mt-2 rounded-2xl border border-[#E5DCCB] bg-[#F5F1E8] p-4 min-w-0">
-          <legend className="sr-only">{lang === 'ru' ? 'Согласия' : 'Acorduri'}</legend>
-          <label className="flex items-start gap-3 cursor-pointer min-h-[44px]">
-            <input
-              id="consent-data"
-              type="checkbox"
-              required
-              checked={dataConsent}
-              onChange={(e) => { setDataConsent(e.target.checked); clearError('consent'); }}
-              aria-invalid={!!errors.consent && !dataConsent}
-              aria-describedby={errors.consent ? 'consent-err' : undefined}
-              className="mt-0.5 size-6 shrink-0 accent-[#191715] cursor-pointer"
-            />
-            <span className="text-sm leading-relaxed text-[#3D3832]">
-              {dict.orderModal.consent.dataLabel}
-            </span>
-          </label>
-          <Link
-            href="/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-9 inline-flex items-center min-h-[44px] text-sm font-semibold text-[#191715] underline underline-offset-2 hover:text-[#5C564E]"
-          >
-            {dict.orderModal.consent.dataLink}
-          </Link>
-
-          <p className="mt-1 text-xs leading-relaxed text-[#5C564E]">{dict.orderModal.consent.photoNote}</p>
-
-          <label className="mt-3 flex items-start gap-3 cursor-pointer min-h-[44px]">
-            <input
-              type="checkbox"
-              checked={marketingConsent}
-              onChange={(e) => setMarketingConsent(e.target.checked)}
-              className="mt-0.5 size-6 shrink-0 accent-[#191715] cursor-pointer"
-            />
-            <span className="text-sm leading-relaxed text-[#5C564E]">
-              {dict.orderModal.consent.marketingLabel}
-            </span>
-          </label>
-
-          <FieldError id="consent-err" message={errors.consent} />
-        </fieldset>
-
-        {isSubmitting && (
-          <div role="status" aria-live="polite" className="mt-2 p-4 rounded-xl bg-[#F5F1E8] border-2 border-[#191715] flex flex-col gap-2.5">
-            <div className="flex items-center justify-between text-sm font-bold text-[#191715]">
-              <span className="flex items-center gap-2">
-                <span aria-hidden="true" className="inline-block size-3.5 rounded-full border-2 border-[#191715] border-t-transparent animate-spin" />
-                {progressText}
-              </span>
-              <span className="text-sm font-bold tabular-nums">
-                {uploadProgress && uploadProgress.total > 0
-                  ? uploadProgress.stage === 'finishing'
-                    ? '100%'
-                    : `${Math.min(95, Math.round((uploadProgress.uploaded / uploadProgress.total) * 100))}%`
-                  : '...'}
-              </span>
-            </div>
-            <div aria-hidden="true" className="w-full h-3 bg-white rounded-full overflow-hidden border border-[#D9D0BF] p-0.5">
-              <div
-                className="h-full bg-[#FFC400] rounded-full transition-all duration-300 ease-out"
-                style={{
-                  width: `${
-                    uploadProgress && uploadProgress.total > 0
-                      ? uploadProgress.stage === 'finishing'
-                        ? 100
-                        : Math.max(8, Math.min(95, Math.round((uploadProgress.uploaded / uploadProgress.total) * 100)))
-                      : 15
-                  }%`,
-                }}
-              />
-            </div>
-            <p className="text-xs text-[#5C564E] text-center leading-tight">
-              {lang === 'ru'
-                ? 'Пожалуйста, не закрывайте вкладку — идёт загрузка фото'
-                : 'Nu închide pagina — se încarcă pozele'}
-            </p>
+            </button>
           </div>
         )}
-
-        {submitError && !isSubmitting && (
-          <div ref={submitErrorRef} role="alert" className="mt-2 rounded-xl border-2 border-[#B42318] bg-[#FEF3F2] p-4 text-[#7A271A] flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-3">
-              <span className="text-sm font-semibold leading-snug">{submitError}</span>
-              {onDismissError && (
-                <button
-                  type="button"
-                  onClick={onDismissError}
-                  className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-lg font-bold"
-                  aria-label={dict.orderModal.close}
-                >
-                  <span aria-hidden="true">✕</span>
-                </button>
-              )}
-            </div>
-            {telegramFallback && (
-              <a
-                href={telegramFallback}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={onTelegramClick}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[#B42318] bg-white px-4 text-sm font-bold text-[#B42318]"
-              >
-                {lang === 'ru' ? 'Отправить фото в Telegram' : 'Trimite pozele pe Telegram'}
-              </a>
-            )}
-          </div>
-        )}
-
-        {/* Не disabled при невалидной форме: человек видит, чего не хватает, после нажатия.
-            Во время отправки блокируем повтор через aria-disabled, фокус при этом не теряется. */}
-        <button
-          type="submit"
-          aria-disabled={isSubmitting}
-          className={`mt-2 w-full py-4 rounded-xl font-bold text-lg transition-all min-h-[52px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#191715] ${
-            isSubmitting
-              ? "bg-[#E8E0D0] text-[#5C564E] cursor-not-allowed"
-              : "bg-[#FFC400] text-[#191715] hover:bg-[#E6B000] border-2 border-[#191715] active:scale-[0.98] shadow-lg shadow-[#FFC400]/35"
-          }`}
-        >
-          {isSubmitting ? (
-            <span className="inline-flex items-center justify-center gap-2">
-              <span aria-hidden="true" className="inline-block size-4 rounded-full border-2 border-[#5C564E] border-t-transparent animate-spin" />
-              {uploadProgress?.stage === 'finishing'
-                ? (lang === 'ru' ? 'Оформляем...' : 'Finalizăm...')
-                : uploadProgress && uploadProgress.total > 0
-                  ? (lang === 'ru'
-                      ? `Загружено ${uploadProgress.uploaded} из ${uploadProgress.total}`
-                      : `Încărcat ${uploadProgress.uploaded} din ${uploadProgress.total}`)
-                  : dict.orderModal.submitting}
-            </span>
-          ) : (
-            dict.orderModal.submit
-          )}
-        </button>
-        <p className="text-center text-xs text-[#5C564E] -mt-1">
-          {lang === "ru"
-            ? "Макет бесплатно · оплата при получении · без предоплат"
-            : "Machetă gratuită · plata la livrare · fără avans"}
-        </p>
       </form>
+
+      {calendar && (
+        <DateSheet
+          method={method}
+          value={isUrgent ? null : date}
+          now={now}
+          onClose={() => setCalendar(false)}
+          onPick={(day) => {
+            setDate(day);
+            setUrgent(false);
+            setTaxi(false);
+            setErrors((prev) => ({ ...prev, date: undefined }));
+            // Короткая пауза, чтобы был виден выбранный день
+            setTimeout(() => setCalendar(false), calm() ? 0 : 170);
+          }}
+        />
+      )}
+
+      {leaving && (
+        <dialog ref={leaveRef} className={s.sheet} aria-labelledby="leave-title" onCancel={(e) => { e.preventDefault(); e.stopPropagation(); setLeaving(false); }}>
+          <h2 id="leave-title">{t.closeTitle}</h2>
+          <p>{t.closeText}</p>
+          <button type="button" className={`${s.go} ${s.stay}`} onClick={() => setLeaving(false)}>{t.closeStay}</button>
+          <button type="button" className={s.leave} onClick={onClose}>{t.closeLeave}</button>
+        </dialog>
+      )}
     </dialog>
   );
 }

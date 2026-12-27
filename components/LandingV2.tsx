@@ -44,7 +44,7 @@ const examples = [
   { src: "/images/card-achievement.jpg", alt: "Брелок с фото выпускников / Breloc absolvire" },
 ];
 
-// Фотографии брелоков, формат 4:5 (обрезка по краям, главное в кадре сохранено)
+// Фотографии брелков, формат 4:5 (обрезка по краям, главное в кадре сохранено)
 const gallery = [
   { src: "/images/gallery-1.jpg", pos: "50% 50%", alt: "Брелки на красной ткани со свечами / Brelocuri pe pânză roșie" },
   { src: "/images/gallery-2.jpg", pos: "50% 40%", alt: "Брелок-плёнка в руках / Breloc-film în mâini" },
@@ -61,7 +61,7 @@ const reviewShots = [
   { src: "/images/reviews/img_4354.jpg", top: "#646265", bottom: "#8a888b", alt: "Клиентка с брелком-плёнкой / Clientă cu breloc-film" },
   { src: "/images/reviews/img_4356.jpg", top: "#513930", bottom: "#72736f", alt: "Сообщения клиентов о заказе / Mesaje de la clienți" },
   { src: "/images/reviews/img_4357.jpg", top: "#7e7972", bottom: "#b26e29", alt: "Благодарность за подарок / Mulțumiri pentru cadou" },
-  { src: "/images/reviews/img_4358.jpg", top: "#b8ada4", bottom: "#bfb7af", alt: "Отзыв на румынском о брелоке / Recenzie în română" },
+  { src: "/images/reviews/img_4358.jpg", top: "#b8ada4", bottom: "#bfb7af", alt: "Отзыв на румынском о брелке / Recenzie în română" },
 ];
 
 /** Двуязычные alt хранятся как «RU / RO»: скринридеру отдаём только язык интерфейса */
@@ -72,7 +72,7 @@ const altFor = (alt: string, lang: Lang) => {
 
 const YT_ID = "ghOptgciqEU";
 
-/** Короткая петля без звука: плёнка вытягивается из брелока. Автоплей только если разрешено системой. */
+/** Короткая петля без звука: плёнка вытягивается из брелка. Автоплей только если разрешено системой. */
 function HeroLoop({ label, pauseLabel, playLabel }: { label: string; pauseLabel: string; playLabel: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -454,6 +454,15 @@ export default function LandingV2() {
                       <em>{t.deliveryPickupPrice}</em>
                     </div>
                     <p>{t.deliveryPickupPlace}</p>
+                  </div>
+                </div>
+                <div className="offer-delivery-row">
+                  <div>
+                    <div className="offer-delivery-head">
+                      <strong>{t.deliveryCourier}</strong>
+                      <em>{t.deliveryCourierPrice}</em>
+                    </div>
+                    <p>{t.deliveryCourierNote}</p>
                   </div>
                 </div>
                 <div className="offer-delivery-row">

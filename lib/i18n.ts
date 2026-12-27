@@ -1,5 +1,8 @@
 export type Locale = "ru" | "ro";
-export type DeliveryMethod = "posta" | "novapost" | "pickup" | "taxi" | "later";
+export type DeliveryMethod = "posta" | "novapost" | "pickup" | "courier" | "taxi" | "later";
+
+/** Способы, которые клиент выбирает в форме (такси — уточнение срочного самовывоза). */
+export type FormMethod = "pickup" | "courier" | "posta" | "novapost";
 
 export interface Dict {
   meta: {
@@ -41,74 +44,106 @@ export interface Dict {
     acceptAll: (n: number) => string;
   };
   orderModal: {
-    title: string;
-    subtitle: string;
-    nameLabel: string;
-    namePlaceholder: string;
-    phoneLabel: string;
-    phonePlaceholder: string;
-    phoneError: string;
-    nameError: string;
-    phoneRequired: string;
-    phoneHint: string;
-    unsavedConfirm: string;
-    secondLabel: string;
-    secondHint: string;
-    submitting: string;
-    submit: string;
     close: string;
-    delivery: {
-      label: string;
-      posta: string;
-      postaPrice: string;
-      novapost: string;
-      novapostPrice: string;
-      pickup: string;
-      pickupPrice: string;
+    back: string;
+    steps: [string, string, string];
+    stepAria: (n: number, name: string, done: boolean) => string;
+    closeTitle: string;
+    closeText: string;
+    closeStay: string;
+    closeLeave: string;
+    next: string;
+    submit: string;
+    submitting: string;
+    uploading: (done: number, total: number) => string;
+    finishing: string;
+    sendToTelegram: string;
+    lei: (n: number | string) => string;
+    free: string;
+    change: string;
+    way: {
+      title: string;
+      postNote: string;
+      names: Record<FormMethod, string>;
+      hints: Record<FormMethod, string>;
+    };
+    place: {
+      pickupHere: string;
       pickupAddress: string;
       pickupHours: string;
-      later: string;
-      laterHint: string;
-      postalCodeLabel: string;
-      postalCodePlaceholder: string;
-      surnameLabel: string;
-      surnamePlaceholder: string;
-      streetLabel: string;
-      streetPlaceholder: string;
-      cityLabel: string;
+      pickupDays: string;
+      map: string;
+      address: string;
+      addressPlaceholder: string;
+      addressError: string;
+      city: string;
       cityPlaceholder: string;
-      districtLabel: string;
+      cityError: string;
+      index: string;
+      indexError: string;
+      district: string;
       districtPlaceholder: string;
-      branchLabel: string;
-      branchPlaceholder: string;
-      fieldRequired: string;
-      chooseMethod: string;
+      districtError: string;
+      street: string;
+      streetPlaceholder: string;
+      branch: string;
+      branchError: string;
     };
     when: {
-      pickupTitle: string;
-      postTitle: string;
-      postHint: string;
-      dayAfter: string;
-      otherDate: string;
-      otherDateLabel: string;
+      labels: Record<FormMethod, string>;
+      choose: string;
+      chooseError: string;
+      expired: string;
+      from: (day: string) => string;
+      pickupHours: string;
+      earlier: string;
+      later: string;
+      closeCalendar: string;
+      weekdays: string[];
       urgent: string;
-      urgentHint: (day: string) => string;
-      howTitle: string;
+      urgentPrice: string;
+      urgentHint: string;
+      howAria: string;
       howSelf: string;
       howTaxi: string;
-      addressLabel: string;
-      addressPlaceholder: string;
-      chooseDate: string;
+      taxiAddress: string;
+    };
+    contacts: {
+      title: string;
+      name: string;
+      namePlaceholder: string;
+      nameError: string;
+      surname: string;
+      surnamePlaceholder: string;
+      surnameError: string;
+      phone: string;
+      phoneRequired: string;
       phoneDigits: (n: number) => string;
       phoneForeign: string;
-      postalCodeError: string;
+    };
+    pay: {
+      title: string;
+      card: string;
+      cardHint: string;
+      mail: string;
+      mailHint: (fee: string) => string;
+      cardNote: string;
+      mailNote: string;
+      cardSum: (delivery: number) => string;
+      mailSum: (delivery: number, fee: string) => string;
+      totalCard: (sum: string) => string;
+      totalMail: (sum: string) => string;
+      onReceipt: (sum: string) => string;
+      keychain: string;
+      taxi: string;
+      taxiPrice: string;
+      urgentTomorrow: (day: string) => string;
     };
     consent: {
-      dataLabel: string;
-      dataLink: string;
+      label: string;
+      link: string;
+      error: string;
       photoNote: string;
-      marketingLabel: string;
-      requiredHint: string;
     };
   };
   errors: {
@@ -147,6 +182,8 @@ export interface Dict {
     neutralDeclined: string;
     paymentTitle: string;
     paymentSub: string;
+    paymentCardTitle: string;
+    paymentCardSub: string;
     backToSite: string;
   };
 }
@@ -197,77 +234,117 @@ export const translations: Record<Locale, Dict> = {
       acceptAll: (n: number) => `Добавить все сразу (${n}), по центру`,
     },
     orderModal: {
-      title: "Куда прислать бесплатный макет?",
-      subtitle:
-        "Оставьте имя и телефон — подготовим макет за 24 часа. Платить сейчас ничего не нужно",
-      nameLabel: "Ваше имя",
-      namePlaceholder: "Анна",
-      phoneLabel: "Номер телефона",
-      phonePlaceholder: "69 123 456",
-      phoneError: "Проверьте номер: нужно 8–15 цифр, например 60 123 456",
-      nameError: "Введите имя, чтобы мы знали, как к вам обращаться",
-      phoneRequired: "Введите телефон, мы свяжемся по поводу макета",
-      phoneHint: "8 цифр после +373, например 69 123 456",
-      unsavedConfirm: "Закрыть форму? Введённые данные будут потеряны.",
-      secondLabel: "Добавить второй такой же брелок — +150 лей (−40%)",
-      secondHint: "С теми же фото. Доставка одна на весь заказ.",
-      submitting: "Отправка...",
-      submit: "Получить бесплатный макет",
       close: "Закрыть",
-      delivery: {
-        label: "Способ получения",
-        posta: "Poșta Moldovei",
-        postaPrice: "30 лей",
-        novapost: "Nova Poshta",
-        novapostPrice: "60 лей",
-        pickup: "Самовывоз",
-        pickupPrice: "Бесплатно",
-        pickupAddress: "ул. A. Bernardazzi 64, Кишинёв",
-        pickupHours: "Ежедневно с 12:00 до 21:00",
-        later: "Уточню позже",
-        laterHint: "Способ получения согласуем после макета — без обязательств",
-        postalCodeLabel: "Почтовый индекс",
-        postalCodePlaceholder: "2001",
-        surnameLabel: "Фамилия (нужна для почты)",
-        surnamePlaceholder: "Гергич",
-        streetLabel: "Улица (если есть)",
-        streetPlaceholder: "ул. Штефан чел Маре, 10",
-        cityLabel: "Город или село",
-        cityPlaceholder: "Например, Кишинёв",
-        districtLabel: "Район",
-        districtPlaceholder: "Например, Единецкий",
-        branchLabel: "Номер отделения Nova Poshta",
-        branchPlaceholder: "Например, 25",
-        fieldRequired: "Заполните это поле",
-        chooseMethod: "Выберите способ получения",
+      back: "Назад",
+      steps: ["Способ", "Адрес и дата", "Контакты"],
+      stepAria: (n, name, done) => `Шаг ${n} из 3: ${name}${done ? ", готово" : ""}`,
+      closeTitle: "Закрыть форму?",
+      closeText: "Адрес и контакты придётся ввести заново. Фото останутся.",
+      closeStay: "Продолжить заказ",
+      closeLeave: "Закрыть",
+      next: "Дальше",
+      submit: "Получить бесплатный макет",
+      submitting: "Готовим фото",
+      uploading: (done, total) => `Загружаем фото: ${done} из ${total}`,
+      finishing: "Оформляем заказ",
+      sendToTelegram: "Отправить фото в Telegram",
+      lei: (n) => `${n} лей`,
+      free: "Бесплатно",
+      change: "Изменить",
+      way: {
+        title: "Как получите брелок?",
+        postNote: "Если доставка почтой: переводом на карту без комиссии, при оплате на почте ещё 20–30 лей.",
+        names: { pickup: "Самовывоз", courier: "Курьер PHOTOBRELOK", posta: "Poșta Moldovei", novapost: "Nova Poshta" },
+        hints: {
+          pickup: "Bernardazzi 64, 12:00\u2060–\u206021:00",
+          courier: "Привезём по Кишинёву",
+          posta: "По всей Молдове",
+          novapost: "В отделение",
+        },
+      },
+      place: {
+        pickupHere: "Забрать здесь, Кишинёв",
+        pickupAddress: "ул. A. Bernardazzi 64",
+        pickupHours: "12:00 – 21:00",
+        pickupDays: "каждый день",
+        map: "Открыть на карте",
+        address: "Улица, дом, квартира в Кишинёве",
+        addressPlaceholder: "ул. Колумна 5, кв. 12",
+        addressError: "Напишите улицу и дом",
+        city: "Город или село",
+        cityPlaceholder: "Бельцы",
+        cityError: "Напишите город или село",
+        index: "Индекс",
+        indexError: "Нужно 4 цифры",
+        district: "Район",
+        districtPlaceholder: "Единец",
+        districtError: "Напишите район",
+        street: "Улица и дом, если есть",
+        streetPlaceholder: "Пушкина, 10",
+        branch: "Отделение №",
+        branchError: "Нужен номер",
       },
       when: {
-        pickupTitle: "Когда заберёте?",
-        postTitle: "К какой дате хотите получить?",
-        postHint: "Изготовим и отправим за 1–2 рабочих дня, почта идёт до 3 дней",
-        dayAfter: "Послезавтра",
-        otherDate: "Другая дата 📅",
-        otherDateLabel: "Выберите дату",
-        urgent: "⚡ Срочно — готово в течение 24 часов, +100 лей",
-        urgentHint: (day) => `Нужен на завтра, ${day}? Подтвердим в чате, успеваем ли`,
-        howTitle: "Как получите?",
-        howSelf: "Заберу сам — Bernardazzi 64",
-        howTaxi: "Такси по Кишинёву — оплачиваете водителю",
-        addressLabel: "Адрес",
-        addressPlaceholder: "ул. Колумна 5, кв. 12",
-        chooseDate: "Выберите дату",
-        phoneDigits: (n) => `В номере ${n} ${n === 1 ? "цифра" : n >= 2 && n <= 4 ? "цифры" : "цифр"}, нужно 8`,
-        phoneForeign: "Номер должен быть молдавским (+373)",
-        postalCodeError: "Индекс — 4 цифры, например 2001",
+        labels: {
+          pickup: "Когда заберёте",
+          courier: "Когда привезти",
+          posta: "К какой дате нужен",
+          novapost: "К какой дате нужен",
+        },
+        choose: "Выберите дату",
+        chooseError: "Выберите дату",
+        expired: "Эта дата уже недоступна, выберите другую",
+        from: (day) => `Можно с ${day}`,
+        pickupHours: "с 12:00 до 21:00",
+        earlier: "Раньше",
+        later: "Позже",
+        closeCalendar: "Закрыть календарь",
+        weekdays: ["пн", "вт", "ср", "чт", "пт", "сб", "вс"],
+        urgent: "Срочно, на завтра,",
+        urgentPrice: "+100 лей",
+        urgentHint: "Успеем ли, подтвердим в чате",
+        howAria: "Как получите",
+        howSelf: "Заберу сам(а)",
+        howTaxi: "Пришлите такси",
+        taxiAddress: "Адрес в Кишинёве, такси оплачиваете водителю",
+      },
+      contacts: {
+        title: "Куда прислать макет?",
+        name: "Имя",
+        namePlaceholder: "Анна",
+        nameError: "Напишите имя",
+        surname: "Фамилия",
+        surnamePlaceholder: "Гергич",
+        surnameError: "Напишите фамилию",
+        phone: "Телефон",
+        phoneRequired: "Напишите номер, на него пришлём макет",
+        phoneDigits: (n) =>
+          `В номере ${n} ${n % 10 === 1 && n !== 11 ? "цифра" : n >= 2 && n <= 4 ? "цифры" : "цифр"}, нужно 8`,
+        phoneForeign: "Номер должен быть молдавским, +373",
+      },
+      pay: {
+        title: "Как оплатите?",
+        card: "На карту по MIA",
+        cardHint: "Без комиссии",
+        mail: "На почте",
+        mailHint: (fee) => `Комиссия ${fee} лей`,
+        cardNote: "Реквизиты для перевода по MIA мы пришлём.",
+        mailNote: "Комиссию почта берёт за перевод денег нам.",
+        cardSum: (delivery) => `В сумме брелок 250 лей и доставка ${delivery} лей:`,
+        mailSum: (delivery, fee) => `В сумме брелок 250, доставка ${delivery}, комиссия ${fee} лей:`,
+        totalCard: (sum) => `Всего ${sum}, без комиссии`,
+        totalMail: (sum) => `Всего ${sum}, вместе с комиссией`,
+        onReceipt: (sum) => `${sum} оплатите при получении`,
+        keychain: "Брелок с вашими фото",
+        taxi: "Такси",
+        taxiPrice: "водителю",
+        urgentTomorrow: (day) => `Срочно, завтра, ${day}`,
       },
       consent: {
-        dataLabel:
-          "Согласен(на) на обработку персональных данных (имя, телефон, адрес) для оформления и выполнения заказа",
-        dataLink: "Политика конфиденциальности",
-        photoNote:
-          "Отправляя заказ, вы подтверждаете, что имеете право использовать эти фото и люди на них не против.",
-        marketingLabel: "Хочу получать новости и специальные предложения",
-        requiredHint: "Отметьте согласия, чтобы оформить заказ",
+        label: "Согласен(на) на обработку данных для заказа.",
+        link: "Политика конфиденциальности",
+        error: "Отметьте согласие, чтобы отправить заказ",
+        photoNote: "Отправляя заказ, вы подтверждаете, что можете использовать эти фото и люди на них не против.",
       },
     },
     errors: {
@@ -306,10 +383,12 @@ export const translations: Record<Locale, Dict> = {
       acceptedDescLine2: "Вы сэкономили 100 лей!",
       neutralTitle: "Хорошо, увидимся!",
       neutralExpired:
-        "Предложение по второму брелоку больше не активно, но ваша заявка уже у нас в работе.",
+        "Предложение по второму брелку больше не активно, но ваша заявка уже у нас в работе.",
       neutralDeclined: "Ваша заявка уже у нас в работе — менеджер пришлёт макет.",
       paymentTitle: "Оплата при получении",
       paymentSub: "Никаких предоплат",
+      paymentCardTitle: "Оплата на карту по MIA",
+      paymentCardSub: "Реквизиты пришлём, комиссии нет",
       backToSite: "← Вернуться на сайт",
     },
   },
@@ -358,77 +437,116 @@ export const translations: Record<Locale, Dict> = {
       acceptAll: (n: number) => `Adaugă-le pe toate (${n}), centrate`,
     },
     orderModal: {
-      title: "Unde îți trimitem macheta gratuită?",
-      subtitle:
-        "Lasă numele și telefonul — pregătim macheta în 24 de ore. Nu plătești nimic acum",
-      nameLabel: "Numele tău",
-      namePlaceholder: "Ana",
-      phoneLabel: "Număr de telefon",
-      phonePlaceholder: "69 123 456",
-      phoneError: "Verifică numărul: 8–15 cifre, de exemplu 069 123 456",
-      nameError: "Introdu numele, ca să știm cum să ne adresăm",
-      phoneRequired: "Introdu telefonul, te contactăm pentru machetă",
-      phoneHint: "8 cifre după +373, de exemplu 69 123 456",
-      unsavedConfirm: "Închizi formularul? Datele introduse se vor pierde.",
-      secondLabel: "Adaugă al doilea breloc identic — +150 lei (−40%)",
-      secondHint: "Cu aceleași poze. Livrarea e una singură pentru toată comanda.",
-      submitting: "Se trimite...",
-      submit: "Primește macheta gratuită",
       close: "Închide",
-      delivery: {
-        label: "Metoda de livrare",
-        posta: "Poșta Moldovei",
-        postaPrice: "30 lei",
-        novapost: "Nova Poshta",
-        novapostPrice: "60 lei",
-        pickup: "Ridicare personală",
-        pickupPrice: "Gratuit",
-        pickupAddress: "str. A. Bernardazzi 64, Chișinău",
-        pickupHours: "Zilnic, 12:00–21:00",
-        later: "Spun mai târziu",
-        laterHint: "Metoda o stabilim după machetă — fără obligații",
-        postalCodeLabel: "Cod poștal",
-        postalCodePlaceholder: "2001",
-        surnameLabel: "Numele de familie (necesar pentru poștă)",
-        surnamePlaceholder: "Popescu",
-        streetLabel: "Stradă (dacă există)",
-        streetPlaceholder: "str. Ștefan cel Mare, 10",
-        cityLabel: "Oraș sau sat",
-        cityPlaceholder: "De exemplu, Chișinău",
-        districtLabel: "Raion",
-        districtPlaceholder: "De exemplu, Edineț",
-        branchLabel: "Numărul filialei Nova Poshta",
-        branchPlaceholder: "De exemplu, 25",
-        fieldRequired: "Completează acest câmp",
-        chooseMethod: "Alege metoda de livrare",
+      back: "Înapoi",
+      steps: ["Livrare", "Adresă și dată", "Contacte"],
+      stepAria: (n, name, done) => `Pasul ${n} din 3: ${name}${done ? ", completat" : ""}`,
+      closeTitle: "Închizi formularul?",
+      closeText: "Va trebui să introduci din nou adresa și contactele. Pozele rămân.",
+      closeStay: "Continuă comanda",
+      closeLeave: "Închide",
+      next: "Mai departe",
+      submit: "Primește macheta gratuită",
+      submitting: "Pregătim pozele",
+      uploading: (done, total) => `Încărcăm pozele: ${done} din ${total}`,
+      finishing: "Trimitem comanda",
+      sendToTelegram: "Trimite pozele pe Telegram",
+      lei: (n) => `${n} lei`,
+      free: "Gratuit",
+      change: "Schimbă",
+      way: {
+        title: "Cum primești brelocul?",
+        postNote: "La livrarea prin poștă: transferul pe card e fără comision, plata la poștă costă în plus 20–30 lei.",
+        names: { pickup: "Ridicare personală", courier: "Curier PHOTOBRELOK", posta: "Poșta Moldovei", novapost: "Nova Poshta" },
+        hints: {
+          pickup: "Bernardazzi 64, 12:00\u2060–\u206021:00",
+          courier: "Livrăm în Chișinău",
+          posta: "În toată Moldova",
+          novapost: "La filială",
+        },
+      },
+      place: {
+        pickupHere: "Ridici de aici, Chișinău",
+        pickupAddress: "str. A. Bernardazzi 64",
+        pickupHours: "12:00 – 21:00",
+        pickupDays: "în fiecare zi",
+        map: "Deschide pe hartă",
+        address: "Strada, casa, apartamentul din Chișinău",
+        addressPlaceholder: "str. Columna 5, ap. 12",
+        addressError: "Scrie strada și numărul casei",
+        city: "Oraș sau sat",
+        cityPlaceholder: "Bălți",
+        cityError: "Scrie orașul sau satul",
+        index: "Cod poștal",
+        indexError: "Sunt necesare 4 cifre",
+        district: "Raion",
+        districtPlaceholder: "Edineț",
+        districtError: "Scrie raionul",
+        street: "Strada și casa, dacă există",
+        streetPlaceholder: "Pușkin, 10",
+        branch: "Filiala nr.",
+        branchError: "Scrie numărul",
       },
       when: {
-        pickupTitle: "Când ridici?",
-        postTitle: "Până când vrei să primești?",
-        postHint: "Facem și expediem în 1–2 zile lucrătoare, poșta merge până la 3 zile",
-        dayAfter: "Poimâine",
-        otherDate: "Altă dată 📅",
-        otherDateLabel: "Alege data",
-        urgent: "⚡ Urgent — gata în 24 de ore, +100 lei",
-        urgentHint: (day) => `Ai nevoie mâine, ${day}? Confirmăm în chat dacă reușim`,
-        howTitle: "Cum primești?",
-        howSelf: "Ridic eu — Bernardazzi 64",
-        howTaxi: "Taxi prin Chișinău — plătești șoferului",
-        addressLabel: "Adresa",
-        addressPlaceholder: "str. Columna 5, ap. 12",
-        chooseDate: "Alege data",
+        labels: {
+          pickup: "Când îl ridici",
+          courier: "Când îl aducem",
+          posta: "Până când ai nevoie de el",
+          novapost: "Până când ai nevoie de el",
+        },
+        choose: "Alege data",
+        chooseError: "Alege data",
+        expired: "Această dată nu mai este disponibilă, alege alta",
+        from: (day) => `Disponibil din ${day}`,
+        pickupHours: "între 12:00 și 21:00",
+        earlier: "Mai devreme",
+        later: "Mai târziu",
+        closeCalendar: "Închide calendarul",
+        weekdays: ["lu", "ma", "mi", "jo", "vi", "sâ", "du"],
+        urgent: "Urgent, pe mâine,",
+        urgentPrice: "+100 lei",
+        urgentHint: "Confirmăm în chat dacă reușim",
+        howAria: "Cum îl primești",
+        howSelf: "Îl ridic eu",
+        howTaxi: "Trimiteți un taxi",
+        taxiAddress: "Adresa din Chișinău, taxiul îl plătești șoferului",
+      },
+      contacts: {
+        title: "Unde trimitem macheta?",
+        name: "Prenume",
+        namePlaceholder: "Ana",
+        nameError: "Scrie prenumele",
+        surname: "Nume",
+        surnamePlaceholder: "Popescu",
+        surnameError: "Scrie numele de familie",
+        phone: "Telefon",
+        phoneRequired: "Scrie numărul, acolo trimitem macheta",
         phoneDigits: (n) => `Numărul are ${n} ${n === 1 ? "cifră" : "cifre"}, trebuie 8`,
-        phoneForeign: "Numărul trebuie să fie din Moldova (+373)",
-        postalCodeError: "Codul poștal — 4 cifre, de exemplu 2001",
+        phoneForeign: "Numărul trebuie să fie din Moldova, +373",
+      },
+      pay: {
+        title: "Cum plătești?",
+        card: "Pe card, prin MIA",
+        cardHint: "Fără comision",
+        mail: "La poștă",
+        mailHint: (fee) => `Comision ${fee} lei`,
+        cardNote: "Îți trimitem datele pentru transferul prin MIA.",
+        mailNote: "Poșta ia comisionul pentru că ne transferă banii.",
+        cardSum: (delivery) => `Suma include brelocul, 250 lei, și livrarea, ${delivery} lei:`,
+        mailSum: (delivery, fee) => `Suma include brelocul 250, livrarea ${delivery}, comisionul ${fee} lei:`,
+        totalCard: (sum) => `Total ${sum}, fără comision`,
+        totalMail: (sum) => `Total ${sum}, cu tot cu comision`,
+        onReceipt: (sum) => `${sum}, plătești la primire`,
+        keychain: "Breloc cu pozele tale",
+        taxi: "Taxi",
+        taxiPrice: "șoferului",
+        urgentTomorrow: (day) => `Urgent, mâine, ${day}`,
       },
       consent: {
-        dataLabel:
-          "Sunt de acord cu prelucrarea datelor cu caracter personal (nume, telefon, adresă) pentru întocmirea și executarea comenzii",
-        dataLink: "Politica de confidențialitate",
-        photoNote:
-          "Trimițând comanda, confirmi că ai dreptul să folosești aceste poze și că persoanele din ele sunt de acord.",
-        marketingLabel: "Vreau să primesc noutăți și oferte speciale",
-        requiredHint: "Bifează acordurile pentru a plasa comanda",
+        label: "Sunt de acord cu prelucrarea datelor pentru comandă.",
+        link: "Politica de confidențialitate",
+        error: "Bifează acordul ca să trimiți comanda",
+        photoNote: "Trimițând comanda, confirmi că poți folosi aceste poze și că persoanele din ele sunt de acord.",
       },
     },
     errors: {
@@ -471,6 +589,8 @@ export const translations: Record<Locale, Dict> = {
       neutralDeclined: "Cererea ta e deja în lucru — managerul îți trimite macheta.",
       paymentTitle: "Plată la primire",
       paymentSub: "Fără avans",
+      paymentCardTitle: "Plata pe card, prin MIA",
+      paymentCardSub: "Îți trimitem datele, fără comision",
       backToSite: "← Înapoi la site",
     },
   },

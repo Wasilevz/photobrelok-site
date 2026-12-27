@@ -1,16 +1,16 @@
 // Утренняя сводка в чат производства: что просрочено, что выдать и отправить сегодня, что на завтра,
 // по каким посылкам давно ждём деньги. Чистая функция — без сети, её проверяют тесты.
-import { addDays, chisinauToday, formatDay, isPostMethod } from "../delivery-dates.ts";
+import { addDays, chisinauToday, formatDay, isPostMethod, shipBy } from "../delivery-dates.ts";
 import { type CrmOrder, MONEY_WAIT_DAYS, columnLabel, columnOf, moneyState, sortOrders } from "./model.ts";
 
 const MAX_LINES = 15; // на раздел; остальное — «…и ещё N»
 
 const day = (d: string) => formatDay(d, "ru");
 
-/** Крайний день по заказу: почта — отправить за 3 дня до получения, остальное — выдать в день получения. */
+/** Крайний день по заказу: почта — отправить заранее (shipBy), остальное — выдать в день получения. */
 function deadline(o: CrmOrder): string | null {
   if (!o.wantedDate) return null;
-  return isPostMethod(o.method) ? addDays(o.wantedDate, -3) : o.wantedDate;
+  return shipBy(o.method, o.wantedDate) ?? o.wantedDate;
 }
 
 function line(o: CrmOrder, extra: string[] = []): string {

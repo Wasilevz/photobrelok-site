@@ -3,15 +3,16 @@
 // переход на летнее/зимнее время дни не сдвигает.
 // Модуль без локальных импортов: его используют форма, API и тесты (node --test).
 
-export type DateMethod = "pickup" | "taxi" | "posta" | "novapost" | "later";
+export type DateMethod = "pickup" | "courier" | "taxi" | "posta" | "novapost" | "later";
 
 const TZ = "Europe/Chisinau";
 const URGENT_CLOSE_MINUTES = 18 * 60; // срочные заказы принимаем до 18:00
 const URGENT_DAYS = 1; // срочно — готово в течение 24 часов, то есть на завтра (решение владельца)
 const MAX_DAYS_AHEAD = 90;
 const PICKUP_DAYS = 2; // самовывоз: заказ 17.11 — получить не раньше 19.11 (решение владельца)
-const POST_WORKDAYS = 2; // изготовить и отправить
-const POST_TRANSIT_DAYS = 3; // почта в пути
+// Почта: от заказа до получения и сколько из них посылка в пути (сроки — решение владельца, календарные дни)
+const POST_DAYS = { posta: 5, novapost: 4 } as const;
+const TRANSIT_DAYS = { posta: 3, novapost: 2 } as const;
 
 function parts(now: Date): Record<string, string> {
   const out: Record<string, string> = {};
@@ -63,32 +64,19 @@ export function addDays(day: string, n: number): string {
   return fromUtc(d);
 }
 
-/** +n рабочих дней (пн–пт), начиная со следующего дня. */
-export function addWorkdays(day: string, n: number): string {
-  let current = day;
-  let left = n;
-  while (left > 0) {
-    current = addDays(current, 1);
-    const wd = toUtc(current).getUTCDay();
-    if (wd !== 0 && wd !== 6) left--;
-  }
-  return current;
-}
-
-export function isPostMethod(method: DateMethod): boolean {
+export function isPostMethod(method: DateMethod): method is "posta" | "novapost" {
   return method === "posta" || method === "novapost";
 }
 
 /** Ближайшая обычная (не срочная) дата получения для способа. */
 export function earliestDate(method: DateMethod, now: Date): string {
   const today = chisinauToday(now);
-  if (isPostMethod(method)) return addDays(addWorkdays(today, POST_WORKDAYS), POST_TRANSIT_DAYS);
-  return addDays(today, PICKUP_DAYS);
+  return addDays(today, isPostMethod(method) ? POST_DAYS[method] : PICKUP_DAYS);
 }
 
-/** До какой даты отправить посылку, если заказ сделан сейчас. */
-export function shipBy(now: Date): string {
-  return addWorkdays(chisinauToday(now), POST_WORKDAYS);
+/** До какой даты отправить посылку, чтобы она пришла к нужному дню. Не почта — отправлять нечего. */
+export function shipBy(method: DateMethod, wantedDate: string): string | undefined {
+  return isPostMethod(method) ? addDays(wantedDate, -TRANSIT_DAYS[method]) : undefined;
 }
 
 export function latestDate(now: Date): string {
@@ -135,6 +123,31 @@ const WEEKDAYS = {
 export function formatDay(day: string, lang: "ru" | "ro"): string {
   const d = toUtc(day);
   return `${WEEKDAYS[lang][d.getUTCDay()]} ${day.slice(8, 10)}.${day.slice(5, 7)}`;
+}
+
+const MONTHS = {
+  ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+  ro: ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"],
+} as const;
+const WEEKDAYS_FULL = {
+  ru: ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"],
+  ro: ["duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă"],
+} as const;
+
+/** День недели: 0 — понедельник, 6 — воскресенье. */
+export function weekdayIndex(day: string): number {
+  return (toUtc(day).getUTCDay() + 6) % 7;
+}
+
+/** «21 ноября» / «21 noiembrie». */
+export function dayMonth(day: string, lang: "ru" | "ro"): string {
+  const d = toUtc(day);
+  return `${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`;
+}
+
+/** «21 ноября, суббота» / «21 noiembrie, sâmbătă». */
+export function longDay(day: string, lang: "ru" | "ro"): string {
+  return `${dayMonth(day, lang)}, ${WEEKDAYS_FULL[lang][toUtc(day).getUTCDay()]}`;
 }
 
 /** Дата от менеджера: «21.11», «21/11», «21.11.2026». Без года — ближайшая дата не раньше сегодня. */

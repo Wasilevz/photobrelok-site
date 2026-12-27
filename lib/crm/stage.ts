@@ -23,7 +23,10 @@ export async function changeOrder(code: string, patch: OrderPatch, actor: CrmUse
   if (changed.length === 0) return { ok: true, order: current, changed: false, warnings };
 
   // Сохраняем только изменённые поля: параллельная правка другого поля не затирается.
-  const row = orderToRow(Object.fromEntries(changed.map((k) => [k, next[k]])));
+  const row = orderToRow({
+    ...Object.fromEntries(changed.map((k) => [k, next[k]])),
+    ...(changed.includes("method") ? { flags: next.flags } : {}),
+  });
   if (changed.includes("stage")) row.stage_changed_at = next.stageChangedAt;
   await saveOrder(code, row);
 
