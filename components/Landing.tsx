@@ -87,7 +87,7 @@ function HeroLoop({ lang }: { lang: "ru" | "ro" }) {
             onPause={() => setPlaying(false)}
             aria-label={
               lang === "ru"
-                ? "Видео: из катушки-брелока вытягивают плёнку с фотографиями"
+                ? "Видео: из катушки-брелка вытягивают плёнку с фотографиями"
                 : "Video: filmul cu poze iese din caseta-breloc"
             }
           >
@@ -145,7 +145,7 @@ const reviewShots = [
   },
   {
     src: "/images/reviews/img_4358.jpg",
-    alt: "Отзыв на румынском о брелоке / Recenzie în română",
+    alt: "Отзыв на румынском о брелке / Recenzie în română",
   },
 ];
 
@@ -425,7 +425,7 @@ export default function Landing() {
               className="memories-rail"
               data-stagger
               tabIndex={0}
-              aria-label={lang === "ru" ? "Фотографии готовых брелоков" : "Fotografii brelocuri gata"}
+              aria-label={lang === "ru" ? "Фотографии готовых брелков" : "Fotografii brelocuri gata"}
             >
               {memories.map((item) => (
                 <figure key={item.src}>

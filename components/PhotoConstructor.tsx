@@ -837,7 +837,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
             <div
               className="pb-film-track relative flex items-center rounded-l-[10px] shrink-0"
             >
-              {/* Кольцо брелока — слева, как отверстие на настоящей плёнке (PDF: 5.3mm) */}
+              {/* Кольцо брелка — слева, как отверстие на настоящей плёнке (PDF: 5.3mm) */}
               <div className="absolute left-[10px] top-1/2 -translate-y-1/2 z-10 w-[34px] h-[34px] sm:w-[40px] sm:h-[40px] rounded-full overflow-hidden pointer-events-none opacity-95">
                 <Image
                   src="/ring.png"
@@ -909,7 +909,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
             </div>
           </div>
 
-          {/* Горловина: плёнка мягко уходит в корпус брелока */}
+          {/* Горловина: плёнка мягко уходит в корпус брелка */}
           <div
             className="pb-film-throat pb-throat pointer-events-none absolute z-10"
             style={{
@@ -934,7 +934,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
             }}
           />
 
-          {/* Катушка Kodak — корпус брелока. Высота ≈ 2× ширины плёнки, чтобы читалась как цельный объект */}
+          {/* Катушка Kodak — корпус брелка. Высота ≈ 2× ширины плёнки, чтобы читалась как цельный объект */}
           <div
             className="pb-canister pointer-events-none absolute z-20"
             style={{
@@ -944,7 +944,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
           >
             <Image
               src="/kodak.png"
-              alt="Катушка Kodak — корпус брелока"
+              alt="Катушка Kodak — корпус брелка"
               width={379}
               height={658}
               priority
@@ -1022,7 +1022,7 @@ export default function PhotoConstructor({ compact = false }: { compact?: boolea
         {!compact && (
           <p className="text-center text-[12px] text-[#6B6560] mt-3">
             {lang === "ru"
-              ? "Плёнка с фото наматывается внутрь катушки — как в настоящем брелоке"
+              ? "Плёнка с фото наматывается внутрь катушки — как в настоящем брелке"
               : "Filmul cu poze se învârte în interiorul casetei — ca la brelocul real"}
           </p>
         )}

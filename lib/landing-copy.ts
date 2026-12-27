@@ -8,7 +8,7 @@ export const landingCopy = {
     navFaq: "Вопросы",
     headerChat: "Написать нам",
     stepsTitle: "Как заказать",
-    proofCount: "Больше {n} брелоков с 2023 года",
+    proofCount: "Больше {n} брелков с 2023 года",
     proofLink: "Смотреть отзывы клиентов",
     offerPhotoCaption: "Брелок приезжает в деревянной шкатулке — можно сразу дарить.",
     heroTitle: "Снова на плёнке",
